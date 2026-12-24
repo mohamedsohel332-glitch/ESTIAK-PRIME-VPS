@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login — {{ config.site_title }}</title>
+    <link rel="icon" href="{{ config.icon_url }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00ff00;
+            --secondary: #00cc00;
+            --accent: #00ff80;
+            --bg: #000000;
+            --card-bg: rgba(10, 10, 10, 0.92);
+            --text: #00ff00;
+            --danger: #ff3344;
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Courier New', monospace;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        .matrix-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.28;
+            overflow: hidden;
+        }
+        .matrix-column {
+            position: absolute;
+            top: -100%;
+            color: var(--primary);
+            font-size: 13px;
+            line-height: 1.2;
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            animation: matrix-fall linear infinite;
+            text-shadow: 0 0 10px var(--primary), 0 0 20px var(--primary);
+            letter-spacing: 2px;
+        }
+        @keyframes matrix-fall {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(150vh); }
+        }
+        .login-container {
+            background: var(--card-bg);
+            border: 2px solid var(--primary);
+            border-radius: 14px;
+            padding: 38px 32px;
+            width: 100%;
+            max-width: 410px;
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 0 32px var(--primary);
+            animation: pulse 3s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 18px var(--primary); }
+            50% { box-shadow: 0 0 42px var(--primary); }
+        }
+        .password-container { position: relative; width: 100%; margin-bottom: 20px; }
+        .login-input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.72);
+            border: 1px solid var(--primary);
+            color: #ffffff;
+            padding: 12px 45px 12px 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+        }
+        .login-input:focus { outline: none; box-shadow: 0 0 15px var(--primary); }
+        .toggle-password {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            color: var(--primary); cursor: pointer; font-size: 18px; opacity: 0.75;
+        }
+        .toggle-password:hover { opacity: 1; }
+        .login-button {
+            width: 100%;
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.25s;
+            font-family: 'Courier New', monospace;
+        }
+        .login-button:hover {
+            background: var(--primary);
+            color: #000000;
+            box-shadow: 0 0 22px var(--primary);
+        }
+        .error-message {
+            color: #ff8080;
+            text-align: center;
+            margin-bottom: 18px;
+            font-size: 13px;
+            border: 1px solid var(--danger);
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(255, 0, 0, 0.14);
+        }
+        .terminal-line { display: flex; align-items: center; margin-bottom: 18px; font-size: 13px; }
+        .cursor {
+            display: inline-block; width: 9px; height: 18px;
+            background: var(--primary); animation: blink 1s infinite; margin-left: 6px;
+        }
+        @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+        .login-image {
+            width: 116px; height: 116px; border-radius: 50%; object-fit: cover;
+            border: 3px solid var(--primary); box-shadow: 0 0 25px var(--primary);
+            margin: 0 auto 16px auto; display: block;
+        }
+        .admin-badge {
+            display: inline-block; background: var(--primary); color: #000;
+            padding: 3px 12px; border-radius: 6px; font-size: 10px; font-weight: bold;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+    <div class="matrix-bg" id="matrix"></div>
+
+    <div class="login-container">
+        <div class="text-center mb-7">
+            <img src="{{ config.profile_image or '/static/profile.jpg' }}" alt="Profile" class="login-image" id="profileImage">
+            <h1 class="text-2xl font-bold">ADMIN PANEL</h1>
+            <p class="mt-2"><span class="admin-badge">🔐 SECURE ACCESS PRIME ESTIAK ONLY</span></p>
+        </div>
+
+        <div class="terminal-line">
+            <span class="mr-2 font-bold">#&gt;</span>
+            <span>ADMIN_ROOT_AUTH</span>
+            <span class="cursor"></span>
+        </div>
+
+        {% if error %}
+        <div class="error-message">
+            <i class="fas fa-exclamation-triangle mr-2"></i> {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST" action="/admin_login">
+            <div class="password-container">
+                <input type="password" name="password" id="password" class="login-input" placeholder="Enter Admin Secret Password" required autofocus>
+                <i class="fas fa-eye toggle-password" onclick="togglePassword()" id="toggleIcon"></i>
+            </div>
+            <button type="submit" class="login-button">
+                <i class="fas fa-user-shield mr-2"></i> ADMIN AUTHENTICATE
+            </button>
+        </form>
+
+        <div class="flex justify-between mt-5 text-xs opacity-70">
+            <a href="/" class="hover:opacity-100 underline"><i class="fas fa-home mr-1"></i>Home</a>
+            <a href="/login" class="hover:opacity-100 underline"><i class="fas fa-user mr-1"></i>Customer Login</a>
+        </div>
+
+        <div class="mt-6 text-center text-[11px] opacity-55">
+            <p>⚠️ ADMIN PRIME ESTIAK ONLY</p>
+            <p class="mt-1">{{ config.site_header }} SYSTEMS</p>
+        </div>
+    </div>
+
+    <script>
+        const colors = [
+            '#00ff00', '#00ccff', '#ff00ff', '#ff6600', '#ffff00',
+            '#ff0066', '#66ff00', '#00ffff', '#9933ff', '#00ff99',
+            '#3366ff', '#ff3399', '#ffcc00', '#00ffcc', '#cc66ff'
+        ];
+        let colorIndex = 0;
+        function changeColors() {
+            const color = colors[colorIndex];
+            colorIndex = (colorIndex + 1) % colors.length;
+            document.documentElement.style.setProperty('--primary', color);
+            document.documentElement.style.setProperty('--secondary', color);
+            document.documentElement.style.setProperty('--accent', color);
+            document.documentElement.style.setProperty('--text', color);
+            document.querySelectorAll('.matrix-column').forEach(col => {
+                col.style.color = color;
+                col.style.textShadow = `0 0 10px ${color}, 0 0 20px ${color}`;
+            });
+            const img = document.getElementById('profileImage');
+            if (img) {
+                img.style.borderColor = color;
+                img.style.boxShadow = `0 0 25px ${color}`;
+            }
+        }
+        setInterval(changeColors, 1200);
+
+        function createMatrix() {
+            const matrix = document.getElementById('matrix');
+            matrix.innerHTML = '';
+            const columns = Math.min(45, Math.floor(window.innerWidth / 28));
+            const chars = '01アイウエオカキクケコサシスセソタチツテト';
+            for (let i = 0; i < columns; i++) {
+                const column = document.createElement('div');
+                column.className = 'matrix-column';
+                column.style.left = (i * (window.innerWidth / columns)) + 'px';
+                column.style.animationDuration = (Math.random() * 4 + 2.5) + 's';
+                column.style.animationDelay = (Math.random() * 5) + 's';
+                column.style.opacity = Math.random() * 0.7 + 0.25;
+                let text = '';
+                for (let j = 0; j < 26; j++) text += chars[Math.floor(Math.random() * chars.length)] + '<br>';
+                column.innerHTML = text;
+                matrix.appendChild(column);
+            }
+        }
+        createMatrix();
+        window.addEventListener('resize', createMatrix);
+
+        function togglePassword() {
+            const p = document.getElementById('password');
+            const ic = document.getElementById('toggleIcon');
+            if (p.type === 'password') {
+                p.type = 'text';
+                ic.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                p.type = 'password';
+                ic.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+    </script>
+</body>
+</html>

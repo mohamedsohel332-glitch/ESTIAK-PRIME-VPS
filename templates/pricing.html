@@ -1,0 +1,90 @@
+{% extends "base_public.html" %}
+{% block title %}Pricing ({{ pricing.currency_code }}) — {{ config.site_title }}{% endblock %}
+{% block body %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+  <div class="text-center max-w-2xl mx-auto mb-12">
+    <span class="px-3.5 py-1 rounded-full glass border-neon text-xs font-bold text-neon uppercase tracking-wider">
+      BDT VPS PACKAGES
+    </span>
+    <h1 class="text-3xl sm:text-5xl font-black text-white mt-4 mb-3">Simple, Honest <span class="grad-text">VPS Pricing</span></h1>
+    <p class="text-slate-400 text-sm sm:text-base">
+      Choose a plan, pay effortlessly via bKash or Telegram, and get instant dashboard credentials or a Redeem Code.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-14">
+    {% for p in pricing.plans %}
+    <div class="glass rounded-2xl p-6 flex flex-col justify-between card-hover relative {% if p.popular %}border-2 border-neon shadow-2xl{% endif %}">
+      {% if p.badge %}
+      <div class="absolute -top-3 left-1/2 -translate-x-1/2">
+        <span class="px-3.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase {% if p.popular %}btn-neon{% else %}bg-slate-800 text-slate-200 border border-white/15{% endif %}">
+          {{ p.badge }}
+        </span>
+      </div>
+      {% endif %}
+
+      <div class="pt-3">
+        <h3 class="text-xl font-extrabold text-white text-center">{{ p.name }}</h3>
+        <div class="text-center my-5">
+          <div class="text-4xl font-black text-neon">{{ pricing.currency }}{{ p.price }}</div>
+          <div class="text-xs text-slate-400 mt-1">{{ p.duration }}</div>
+          <div class="inline-block mt-2 px-3 py-0.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-semibold text-slate-300">
+            <i class="fas fa-server text-neon mr-1"></i> Max {{ p.max_servers if p.max_servers > 0 else 'Unlimited' }} Server(s)
+          </div>
+        </div>
+
+        <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 border-t border-white/10 pt-4 mb-6">
+          {% for feat in p.features.split(',') %}
+          {% if feat.strip() %}
+          <li class="flex items-start gap-2">
+            <i class="fas fa-check-circle text-neon mt-0.5 shrink-0"></i>
+            <span>{{ feat.strip() }}</span>
+          </li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+
+      <button onclick='openBuyModal({{ p.name|tojson }}, {{ p.price|tojson }}, {{ p.duration|tojson }})'
+              class="w-full py-3 rounded-xl text-sm font-bold transition {% if p.popular %}btn-neon{% else %}bg-white/10 hover:bg-white/20 text-white border border-white/10{% endif %}">
+        <i class="fas fa-bolt mr-1.5"></i> Buy {{ p.name }}
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Payment & Support Card -->
+  <div class="glass rounded-3xl p-8 border-neon max-w-4xl mx-auto">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+      <div>
+        <h3 class="text-xl font-black text-white mb-2"><i class="fas fa-wallet text-neon mr-2"></i>How to Purchase</h3>
+        <p class="text-sm text-slate-300 leading-relaxed mb-4">{{ pricing.payment_note }}</p>
+        <div class="flex flex-wrap gap-3">
+          <a href="{{ pricing.telegram_url }}" target="_blank" class="btn-neon px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2">
+            <i class="fab fa-telegram-plane"></i> {{ pricing.telegram }}
+          </a>
+          <a href="/redeem" class="glass hover:bg-white/10 px-5 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-2">
+            <i class="fas fa-ticket-alt text-neon"></i> Redeem a Code
+          </a>
+        </div>
+      </div>
+      <div class="bg-black/40 border border-white/10 rounded-2xl p-5 space-y-3 text-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">bKash Personal:</span>
+          <button onclick="copyText('{{ pricing.bkash_number }}', 'bKash number copied!')" class="mono font-bold text-pink-300 hover:text-pink-200">
+            {{ pricing.bkash_number }} <i class="fas fa-copy ml-1 text-xs"></i>
+          </button>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Telegram Support:</span>
+          <span class="font-bold text-neon">{{ pricing.telegram }}</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Phone / Contact:</span>
+          <span class="mono font-bold text-white">{{ pricing.phone }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

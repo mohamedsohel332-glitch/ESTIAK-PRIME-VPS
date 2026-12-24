@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ username }}'s VPS Dashboard — {{ config.site_title }}</title>
+  <link rel="icon" href="{{ config.icon_url }}">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: {{ colors.primary }};
+      --secondary: {{ colors.secondary }};
+      --accent: {{ colors.accent }};
+      --danger: {{ colors.danger }};
+      --bg: #050814;
+      --surface: rgba(14, 20, 40, 0.78);
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: {{ config.fonts.get(config.font_family, "'Inter', sans-serif") }};
+      background: var(--bg);
+      color: #eef2ff;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(800px 500px at 0% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 60%),
+        radial-gradient(700px 500px at 100% 100%, rgba(99, 102, 241, 0.14), transparent 60%);
+      background-attachment: fixed;
+    }
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #030712;
+      font-weight: 800;
+      transition: all 0.2s;
+      box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+    .btn-neon:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .text-neon { color: var(--primary); }
+    .border-neon { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .sidebar {
+      position: fixed; left: -280px; top: 0; bottom: 0; width: 270px; z-index: 60;
+      background: rgba(8, 12, 26, 0.96); backdrop-filter: blur(18px);
+      border-right: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+      transition: left 0.28s ease; overflow-y: auto;
+    }
+    .sidebar.open { left: 0; }
+    @media (min-width: 1024px) {
+      .sidebar { left: 0; }
+      .main-shell { margin-left: 270px; }
+    }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      color: #94a3b8; transition: all 0.2s; text-align: left;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .nav-btn.active {
+      background: color-mix(in srgb, var(--primary) 16%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .panel-view { display: none; }
+    .panel-view.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 6px; }
+    .tab-active { border-bottom: 2px solid var(--primary); color: var(--primary) !important; opacity: 1 !important; }
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      padding: 12px 20px; border-radius: 12px; font-size: 13px; font-weight: 700;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.5); display: none;
+    }
+    .toast.success { background: #059669; color: #fff; border: 1px solid #34d399; }
+    .toast.error { background: #dc2626; color: #fff; border: 1px solid #f87171; }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast"></div>
+  <div id="sidebarOverlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-black/75 z-50 lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar flex flex-col justify-between p-4">
+    <div>
+      <div class="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 mb-5">
+        <div class="w-11 h-11 rounded-xl btn-neon flex items-center justify-center text-lg font-black uppercase shrink-0">
+          {{ username[0] }}
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-white text-sm truncate">{{ username }}</div>
+          <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            {{ user_info.get('plan', 'Pro VPS') }}
+          </span>
+        </div>
+      </div>
+
+      <nav class="space-y-1.5">
+        <button class="nav-btn active" onclick="switchView('servers', this)">
+          <i class="fas fa-server w-4"></i> My VPS Servers
+        </button>
+        <button class="nav-btn" onclick="openCreateModal()">
+          <i class="fas fa-plus-circle w-4"></i> Deploy New Server
+        </button>
+        <button class="nav-btn" onclick="switchView('telegram', this)">
+          <i class="fab fa-telegram-plane w-4"></i> Telegram Bot 1-Click
+        </button>
+        <button class="nav-btn" onclick="switchView('redeem', this)">
+          <i class="fas fa-ticket-alt w-4"></i> Redeem / Extend Plan
+        </button>
+        <button class="nav-btn" onclick="switchView('account', this)">
+          <i class="fas fa-shield-alt w-4"></i> Account &amp; Security
+        </button>
+      </nav>
+    </div>
+
+    <div class="space-y-2 pt-4 border-t border-white/10">
+      <a href="/pricing" class="nav-btn">
+        <i class="fas fa-gem w-4 text-amber-400"></i> Upgrade Plan ({{ pricing.currency_code }})
+      </a>
+      <a href="/" class="nav-btn">
+        <i class="fas fa-globe w-4"></i> Storefront Home
+      </a>
+      <a href="/logout" class="nav-btn text-red-400 hover:text-red-300">
+        <i class="fas fa-sign-out-alt w-4"></i> Logout
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="main-shell min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-40 glass border-b border-white/10 px-4 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden text-xl text-neon p-1.5 rounded-lg bg-white/5">
+            <i class="fas fa-bars"></i>
+          </button>
+          <img src="{{ config.icon_url }}" alt="Logo" class="w-7 h-7 hidden sm:block">
+          <div>
+            <h1 class="text-sm sm:text-base font-black text-white tracking-wide leading-tight">{{ config.site_header }}</h1>
+            <div class="text-[11px] text-slate-400">Private Workspace • <span class="text-neon font-semibold">{{ username }}</span></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+          <div class="hidden sm:flex items-center gap-3 bg-black/50 border border-white/10 px-3 py-1.5 rounded-xl text-[11px] mono">
+            <span>CPU: <b id="cpu-usage" class="text-neon">{{ cpu }}%</b></span>
+            <span class="opacity-30">|</span>
+            <span>RAM: <b id="ram-usage" class="text-cyan-400">{{ ram }}%</b></span>
+          </div>
+          <div class="bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+            <i class="fas fa-clock"></i>
+            <span id="expiry-countdown">
+              {% if expires_at and expires_at > 0 %}Calculating...{% else %}LIFETIME ∞{% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="px-4 sm:px-6 pt-4 space-y-2">
+        {% for cat, msg in messages %}
+        <div class="p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between {% if cat == 'error' %}bg-red-500/15 border border-red-500/40 text-red-200{% else %}bg-emerald-500/15 border border-emerald-500/40 text-emerald-200{% endif %}">
+          <span>{{ msg }}</span>
+          <button onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100"><i class="fas fa-times"></i></button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Content Area -->
+    <main class="p-4 sm:p-6 flex-1 max-w-7xl w-full mx-auto">
+
+      <!-- VIEW 1: SERVERS -->
+      <section id="view-servers" class="panel-view active">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">My Servers</div>
+            <div class="text-2xl font-black text-white mt-1">{{ total_count }} <span class="text-sm font-semibold text-slate-400">/ {{ max_servers if max_servers > 0 else '∞' }}</span></div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Running Online</div>
+            <div class="text-2xl font-black text-neon mt-1">{{ running_count }}</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Stopped</div>
+            <div class="text-2xl font-black text-rose-400 mt-1">{{ total_count - running_count }}</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Active Plan</div>
+            <div class="text-lg font-black text-cyan-300 mt-1.5 truncate">{{ user_info.get('plan', 'Pro VPS') }}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-xl font-black text-white">Your Cloud Servers</h2>
+            <p class="text-xs text-slate-400">Upload Python, Node.js, Shell scripts or ZIP projects with live console &amp; auto-restart.</p>
+          </div>
+          <button onclick="openCreateModal()" class="btn-neon px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+            <i class="fas fa-plus"></i> Deploy New Server
+          </button>
+        </div>
+
+        {% if servers %}
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          {% for sid, s in servers.items() %}
+          <div class="glass rounded-2xl overflow-hidden relative border {% if s.status == 'running' %}border-neon{% else %}border-white/10{% endif %}">
+            <div class="h-1 w-full" style="background: {{ 'var(--primary)' if s.status == 'running' else 'var(--danger)' }};"></div>
+            <div class="p-5">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-extrabold text-lg text-white truncate">{{ s.display_name }}</h3>
+                    {% if s.auto_restart %}
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">AUTO-RESTART</span>
+                    {% endif %}
+                  </div>
+                  <p class="text-xs mono text-slate-400 truncate mt-1">$ {{ s.cmd }}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 {% if s.status == 'running' %}bg-emerald-500/15 text-emerald-300 border border-emerald-500/40{% else %}bg-red-500/15 text-red-300 border border-red-500/40{% endif %}">
+                  {% if s.status == 'running' %}● ONLINE{% else %}○ STOPPED{% endif %}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-5 gap-2">
+                {% if s.status == 'running' %}
+                <a href="/action/{{ sid }}/stop" class="py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="Stop">
+                  <i class="fas fa-stop"></i><span class="hidden sm:inline">Stop</span>
+                </a>
+                <a href="/action/{{ sid }}/restart" class="py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="Restart">
+                  <i class="fas fa-sync"></i><span class="hidden sm:inline">Restart</span>
+                </a>
+                {% else %}
+                <a href="/action/{{ sid }}/start" class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="Start">
+                  <i class="fas fa-play"></i><span class="hidden sm:inline">Start</span>
+                </a>
+                <a href="/action/{{ sid }}/delete" onclick="return confirm('Permanently delete {{ s.display_name }} and all its files?')" class="py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="Delete">
+                  <i class="fas fa-trash"></i><span class="hidden sm:inline">Delete</span>
+                </a>
+                {% endif %}
+                <button onclick='openManageModal({{ sid|tojson }}, {{ s.display_name|tojson }}, "console")' class="py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="Console &amp; Manage">
+                  <i class="fas fa-terminal"></i><span class="hidden sm:inline">Manage</span>
+                </button>
+                <button onclick='openManageModal({{ sid|tojson }}, {{ s.display_name|tojson }}, "files")' class="py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 flex items-center justify-center text-xs font-bold gap-1 transition" title="File Manager">
+                  <i class="fas fa-folder-open"></i><span class="hidden sm:inline">Files</span>
+                </button>
+                <button onclick='toggleQuickLog({{ sid|tojson }})' class="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10 flex items-center justify-center text-xs font-bold gap-1 transition" title="Quick Logs">
+                  <i class="fas fa-eye"></i><span class="hidden sm:inline">Logs</span>
+                </button>
+              </div>
+
+              <div id="log-box-{{ sid }}" class="hidden mt-4 pt-3 border-t border-white/10">
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="text-[10px] font-bold text-slate-400 uppercase">Live Console Preview</span>
+                  <button onclick='copyEl("log-{{ sid }}")' class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200">
+                    <i class="fas fa-copy mr-1"></i>Copy
+                  </button>
+                </div>
+                <pre id="log-{{ sid }}" class="bg-black/90 border border-white/10 rounded-xl p-3 text-[11px] h-36 overflow-y-auto custom-scroll mono text-neon whitespace-pre-wrap">Loading...</pre>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="glass rounded-3xl p-12 text-center border-dashed border-2 border-white/10">
+          <div class="w-16 h-16 rounded-2xl bg-white/5 mx-auto flex items-center justify-center text-3xl text-neon mb-4">
+            <i class="fas fa-cloud-upload-alt"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-white mb-2">No Servers Deployed Yet</h3>
+          <p class="text-xs text-slate-400 max-w-md mx-auto mb-6">
+            Upload your Python (.py), Node.js (.js), Shell (.sh) script or full project ZIP file to launch your first 24/7 cloud server.
+          </p>
+          <button onclick="openCreateModal()" class="btn-neon px-6 py-3 rounded-xl text-sm">
+            <i class="fas fa-rocket mr-1.5"></i> Deploy First Server
+          </button>
+        </div>
+        {% endif %}
+      </section>
+
+      <!-- VIEW 2: TELEGRAM BOT 1-CLICK -->
+      <section id="view-telegram" class="panel-view">
+        <div class="glass rounded-2xl p-6 max-w-xl">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400 text-2xl">
+              <i class="fab fa-telegram-plane"></i>
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-white">1-Click Telegram Bot Deploy</h2>
+              <p class="text-xs text-slate-400">Auto-creates a ready-to-run 24/7 Python Telegram bot in your workspace.</p>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Telegram Bot Token (from @BotFather)</label>
+              <input type="text" id="tg-bot-token" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+                     class="w-full bg-black/60 border border-white/15 focus:border-neon rounded-xl px-4 py-3 text-sm text-white mono outline-none">
+            </div>
+            <button onclick="deployTelegramBot()" class="btn-neon w-full py-3 rounded-xl text-sm">
+              <i class="fas fa-robot mr-1.5"></i> Create Telegram Bot Server
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: REDEEM / EXTEND PLAN -->
+      <section id="view-redeem" class="panel-view">
+        <div class="glass rounded-2xl p-6 max-w-xl">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl btn-neon flex items-center justify-center text-xl">
+              <i class="fas fa-ticket-alt"></i>
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-white">Redeem Code &amp; Extend VPS</h2>
+              <p class="text-xs text-slate-400">Apply a PRIME ESTIAK redeem code to add validity hours or upgrade your server limit.</p>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <input type="text" id="dash-redeem-code" placeholder="Enter Redeem Code (e.g. ESTIAK-A1B2-C3D4)"
+                   class="w-full bg-black/60 border border-white/15 focus:border-neon rounded-xl px-4 py-3 text-sm text-white mono uppercase outline-none">
+            <button onclick="applyDashboardRedeem()" class="btn-neon w-full py-3 rounded-xl text-sm">
+              <i class="fas fa-check-circle mr-1.5"></i> Apply Redeem Code
+            </button>
+          </div>
+          <div class="mt-5 pt-4 border-t border-white/10 text-xs text-slate-400">
+            Need a new plan or renewal code? <a href="/pricing" class="text-neon font-bold hover:underline">Check {{ pricing.currency_code }} Pricing Plans</a> or contact <b class="text-white">{{ pricing.telegram }}</b>.
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ACCOUNT SECURITY -->
+      <section id="view-account" class="panel-view">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl p-6 space-y-3 text-sm">
+            <h2 class="text-lg font-black text-white mb-3"><i class="fas fa-id-card text-neon mr-2"></i>Account Overview</h2>
+            <div class="flex justify-between py-2 border-b border-white/10"><span class="text-slate-400">Username</span><b class="text-white mono">{{ username }}</b></div>
+            <div class="flex justify-between py-2 border-b border-white/10"><span class="text-slate-400">Current Plan</span><b class="text-neon">{{ user_info.get('plan', 'Pro VPS') }}</b></div>
+            <div class="flex justify-between py-2 border-b border-white/10"><span class="text-slate-400">Server Limit</span><b class="text-white">{{ total_count }} / {{ max_servers if max_servers > 0 else 'Unlimited' }}</b></div>
+            <div class="flex justify-between py-2"><span class="text-slate-400">Support</span><b class="text-cyan-300">{{ pricing.telegram }}</b></div>
+          </div>
+
+          <div class="glass rounded-2xl p-6">
+            <h2 class="text-lg font-black text-white mb-4"><i class="fas fa-key text-neon mr-2"></i>Change Password</h2>
+            <div class="space-y-3">
+              <input type="password" id="old-pw" placeholder="Current Password" class="w-full bg-black/60 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white outline-none">
+              <input type="password" id="new-pw" placeholder="New Password (min 4 chars)" class="w-full bg-black/60 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white outline-none">
+              <button onclick="changeMyPassword()" class="btn-neon w-full py-2.5 rounded-xl text-sm">Update Password</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- CREATE SERVER MODAL -->
+  <div id="createModal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 border-neon">
+      <div class="flex justify-between items-center mb-5">
+        <h3 class="text-lg font-black text-white"><i class="fas fa-rocket text-neon mr-2"></i>Deploy New Server</h3>
+        <button onclick="closeCreateModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <form action="/create_server" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Server Name</label>
+          <input type="text" name="server_name" required placeholder="e.g. MyBot_Pro"
+                 class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Start Command <span class="text-slate-500">(optional if uploading .py/.js/.sh)</span></label>
+          <input type="text" name="start_command" placeholder="e.g. python3 -u main.py  OR  node index.js"
+                 class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Upload Files or Project ZIP (up to 200MB)</label>
+          <div class="border border-dashed border-neon rounded-xl p-4 text-center bg-black/40">
+            <input type="file" name="file" multiple class="text-xs text-slate-300 w-full">
+            <p class="text-[11px] text-slate-400 mt-1.5">Supports .py, .js, .sh, .json, .txt &amp; .zip (auto-extracted)</p>
+          </div>
+        </div>
+        <button type="submit" class="btn-neon w-full py-3 rounded-xl text-sm">Create Server</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULL MANAGE SERVER MODAL (Console, Files, Packages, Config) -->
+  <div id="manageModal" class="hidden fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="glass rounded-2xl w-full max-w-4xl h-[86vh] flex flex-col border-neon overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex justify-between items-center bg-black/40">
+        <div>
+          <h3 class="font-black text-white text-base sm:text-lg" id="manage-title">Server Manager</h3>
+          <span class="text-[11px] mono text-slate-400" id="manage-id">—</span>
+        </div>
+        <button onclick="closeManageModal()" class="text-slate-400 hover:text-white p-1"><i class="fas fa-times text-xl"></i></button>
+      </div>
+
+      <div class="flex border-b border-white/10 bg-black/30 text-xs sm:text-sm font-bold">
+        <button onclick="switchManageTab('console')" id="mtab-console" class="flex-1 py-3 opacity-60 hover:opacity-100 tab-active"><i class="fas fa-terminal mr-1"></i>CONSOLE</button>
+        <button onclick="switchManageTab('files')" id="mtab-files" class="flex-1 py-3 opacity-60 hover:opacity-100"><i class="fas fa-folder mr-1"></i>FILES</button>
+        <button onclick="switchManageTab('packages')" id="mtab-packages" class="flex-1 py-3 opacity-60 hover:opacity-100"><i class="fas fa-cubes mr-1"></i>MODULES</button>
+        <button onclick="switchManageTab('config')" id="mtab-config" class="flex-1 py-3 opacity-60 hover:opacity-100"><i class="fas fa-cog mr-1"></i>CONFIG</button>
+      </div>
+
+      <div class="flex-1 overflow-hidden relative">
+        <!-- Console Tab -->
+        <div id="mview-console" class="absolute inset-0 flex flex-col p-4">
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <button onclick="serverAjaxAction('start')" class="py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold"><i class="fas fa-play mr-1"></i>START</button>
+            <button onclick="serverAjaxAction('stop')" class="py-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-red-300 text-xs font-bold"><i class="fas fa-stop mr-1"></i>STOP</button>
+            <button onclick="serverAjaxAction('restart')" class="py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold"><i class="fas fa-sync mr-1"></i>RESTART</button>
+          </div>
+          <div class="flex justify-between items-center mb-1.5 text-[11px] text-slate-400">
+            <span>● Live Stream (auto-refresh)</span>
+            <button onclick="copyEl('live-log')" class="px-2.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white"><i class="fas fa-copy mr-1"></i>Copy Logs</button>
+          </div>
+          <pre id="live-log" class="flex-1 bg-black/95 border border-white/10 rounded-xl p-3.5 text-xs mono text-neon overflow-y-auto custom-scroll mb-3 whitespace-pre-wrap">Loading logs...</pre>
+          <div class="flex gap-2">
+            <input type="text" id="console-input" placeholder="Send stdin command &amp; press Enter..."
+                   class="flex-1 bg-black/70 border border-white/15 focus:border-neon rounded-xl px-4 py-2.5 text-xs sm:text-sm text-white mono outline-none">
+            <button onclick="sendConsoleCmd()" class="btn-neon px-5 rounded-xl text-sm"><i class="fas fa-paper-plane"></i></button>
+          </div>
+        </div>
+
+        <!-- Files Tab -->
+        <div id="mview-files" class="hidden absolute inset-0 flex flex-col p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="text-xs mono bg-black/50 px-3 py-1.5 rounded-lg border border-white/10 text-neon" id="current-path-display">/</div>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold cursor-pointer">
+                <i class="fas fa-upload mr-1"></i>Upload
+                <input type="file" id="upload-input" multiple class="hidden" onchange="uploadFiles()">
+              </label>
+              <button onclick="openNewFileModal()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-200 text-xs font-bold"><i class="fas fa-file-medical mr-1"></i>New File</button>
+              <button onclick="createNewFolder()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-xs font-bold"><i class="fas fa-folder-plus mr-1"></i>New Folder</button>
+            </div>
+          </div>
+          <div id="file-list" class="flex-1 overflow-y-auto custom-scroll space-y-1.5">Loading files...</div>
+        </div>
+
+        <!-- Packages Tab -->
+        <div id="mview-packages" class="hidden absolute inset-0 p-5 overflow-y-auto custom-scroll">
+          <h4 class="text-sm font-bold text-white mb-2">Install / Uninstall Modules</h4>
+          <p class="text-xs text-slate-400 mb-4">Supports Python (pip) &amp; Node.js (npm). Installation progress streams live in the Console tab.</p>
+          <div class="flex flex-col sm:flex-row gap-3 mb-4">
+            <select id="pkg-type" class="bg-black/70 border border-white/15 rounded-xl px-4 py-3 text-sm text-white outline-none">
+              <option value="pip">Python (pip)</option>
+              <option value="npm">Node.js (npm)</option>
+            </select>
+            <input type="text" id="pkg-name" placeholder="e.g. requests, pyTelegramBotAPI, express"
+                   class="flex-1 bg-black/70 border border-white/15 rounded-xl px-4 py-3 text-sm text-white mono outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="packageAction('install')" class="btn-neon py-3 rounded-xl text-xs sm:text-sm"><i class="fas fa-download mr-1.5"></i>INSTALL MODULE</button>
+            <button onclick="packageAction('uninstall')" class="py-3 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 text-red-300 text-xs sm:text-sm font-bold"><i class="fas fa-trash mr-1.5"></i>UNINSTALL</button>
+          </div>
+        </div>
+
+        <!-- Config Tab -->
+        <div id="mview-config" class="hidden absolute inset-0 p-5 overflow-y-auto custom-scroll space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Start Command</label>
+            <input type="text" id="config-cmd" class="w-full bg-black/70 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white mono outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Working Sub-Directory (optional)</label>
+            <input type="text" id="config-cwd" placeholder="Leave blank for root folder" class="w-full bg-black/70 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white mono outline-none">
+          </div>
+          <div class="flex flex-wrap items-center gap-4 pt-2">
+            <label class="flex items-center gap-2.5 cursor-pointer text-sm font-semibold">
+              <input type="checkbox" id="config-auto-restart" class="w-4 h-4 accent-emerald-400">
+              <span>Auto-Restart on Crash</span>
+            </label>
+            <select id="config-restart-interval" class="bg-black/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none">
+              <option value="30s">30 Seconds</option><option value="5m">5 Minutes</option>
+              <option value="1h">1 Hour</option><option value="6h">6 Hours</option><option value="24h">24 Hours</option>
+            </select>
+          </div>
+          <button onclick="saveServerConfig()" class="btn-neon w-full py-3 rounded-xl text-sm">Save Configuration</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW FILE MODAL -->
+  <div id="newFileModal" class="hidden fixed inset-0 z-[150] bg-black/85 flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-lg p-5 border-neon space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-white">Create New File</h3>
+        <button onclick="document.getElementById('newFileModal').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <input type="text" id="new-filename" placeholder="e.g. bot.py or config.json" class="w-full bg-black/70 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+      <textarea id="new-file-content" rows="8" placeholder="File content (optional)..." class="w-full bg-black/70 border border-white/15 rounded-xl p-3 text-xs text-neon mono outline-none"></textarea>
+      <button onclick="submitNewFile()" class="btn-neon w-full py-2.5 rounded-xl text-sm">Create File</button>
+    </div>
+  </div>
+
+  <!-- CODE EDITOR MODAL -->
+  <div id="editModal" class="hidden fixed inset-0 z-[160] bg-black/90 flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-4xl h-[82vh] flex flex-col border-neon overflow-hidden">
+      <div class="px-5 py-3 border-b border-white/10 flex justify-between items-center bg-black/50">
+        <h3 class="font-bold text-white text-sm mono" id="edit-title">Edit File</h3>
+        <button onclick="document.getElementById('editModal').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+      </div>
+      <textarea id="edit-content" class="flex-1 bg-black/95 p-4 text-xs sm:text-sm mono text-neon outline-none resize-none custom-scroll"></textarea>
+      <div class="p-3.5 border-t border-white/10 flex justify-end gap-3 bg-black/50">
+        <button onclick="document.getElementById('editModal').classList.add('hidden')" class="px-5 py-2 rounded-xl bg-white/10 text-xs font-bold text-white">Cancel</button>
+        <button onclick="saveEditedFile()" class="btn-neon px-6 py-2 rounded-xl text-xs">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXPIRES_AT = {{ expires_at or 0 }};
+    let currentServer = null;
+    let currentPath = '';
+    let logTimer = null;
+    let editingFile = '';
+
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + type;
+      t.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
+
+    function switchView(name, btn) {
+      document.querySelectorAll('.panel-view').forEach(v => v.classList.remove('active'));
+      const el = document.getElementById('view-' + name);
+      if (el) el.classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.add('hidden');
+      }
+    }
+
+    function openCreateModal() { document.getElementById('createModal').classList.remove('hidden'); }
+    function closeCreateModal() { document.getElementById('createModal').classList.add('hidden'); }
+
+    function copyEl(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        navigator.clipboard.writeText(el.textContent || '').catch(() => {});
+        showToast('Logs copied!');
+      }
+    }
+
+    // Live Expiry Countdown
+    function updateExpiryCountdown() {
+      if (!EXPIRES_AT || EXPIRES_AT <= 0) return;
+      const el = document.getElementById('expiry-countdown');
+      const diff = Math.max(0, Math.floor(EXPIRES_AT - Date.now() / 1000));
+      if (diff <= 0) {
+        el.textContent = 'EXPIRED';
+        return;
+      }
+      const d = Math.floor(diff / 86400);
+      const h = Math.floor((diff % 86400) / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      el.textContent = d > 0 ? `${d}d ${h}h ${m}m left` : `${h}h ${m}m left`;
+    }
+    updateExpiryCountdown();
+    setInterval(updateExpiryCountdown, 15000);
+
+    // Quick inline logs
+    function toggleQuickLog(sid) {
+      const box = document.getElementById('log-box-' + sid);
+      if (!box) return;
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) fetchQuickLog(sid);
+    }
+    function fetchQuickLog(sid) {
+      fetch('/get_logs/' + encodeURIComponent(sid)).then(r => r.json()).then(d => {
+        const pre = document.getElementById('log-' + sid);
+        if (pre) { pre.textContent = d.logs || 'No logs yet...'; pre.scrollTop = pre.scrollHeight; }
+      }).catch(() => {});
+    }
+    setInterval(() => {
+      {% for sid in servers %}
+      (function(){
+        const b = document.getElementById('log-box-{{ sid }}');
+        if (b && !b.classList.contains('hidden')) fetchQuickLog({{ sid|tojson }});
+      })();
+      {% endfor %}
+    }, 2500);
+
+    // Manage Modal
+    function openManageModal(sid, displayName, tab = 'console') {
+      currentServer = sid;
+      currentPath = '';
+      document.getElementById('manage-title').textContent = displayName;
+      document.getElementById('manage-id').textContent = 'Server ID: ' + sid;
+      document.getElementById('manageModal').classList.remove('hidden');
+      switchManageTab(tab);
+    }
+    function closeManageModal() {
+      document.getElementById('manageModal').classList.add('hidden');
+      currentServer = null;
+      if (logTimer) clearInterval(logTimer);
+    }
+    function switchManageTab(tab) {
+      ['console', 'files', 'packages', 'config'].forEach(t => {
+        document.getElementById('mview-' + t).classList.add('hidden');
+        document.getElementById('mtab-' + t).classList.remove('tab-active');
+      });
+      document.getElementById('mview-' + tab).classList.remove('hidden');
+      document.getElementById('mtab-' + tab).classList.add('tab-active');
+      if (logTimer) clearInterval(logTimer);
+      if (tab === 'console') {
+        refreshLiveLog();
+        logTimer = setInterval(refreshLiveLog, 1800);
+      } else if (tab === 'files') {
+        loadFiles('');
+      } else if (tab === 'config') {
+        loadServerConfig();
+      }
+    }
+
+    function refreshLiveLog() {
+      if (!currentServer) return;
+      fetch('/get_logs/' + encodeURIComponent(currentServer)).then(r => r.json()).then(d => {
+        const el = document.getElementById('live-log');
+        const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+        el.textContent = d.logs || 'Waiting for console output...';
+        if (atBottom) el.scrollTop = el.scrollHeight;
+      }).catch(() => {});
+    }
+
+    function serverAjaxAction(action) {
+      if (!currentServer) return;
+      fetch('/action/' + encodeURIComponent(currentServer) + '/' + action, {
+        method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      }).then(r => r.json()).then(() => {
+        showToast('Server ' + action + ' triggered!');
+        setTimeout(() => location.reload(), 700);
+      }).catch(() => showToast('Action failed', 'error'));
+    }
+
+    function sendConsoleCmd() {
+      const inp = document.getElementById('console-input');
+      const cmd = inp.value.trim();
+      if (!cmd || !currentServer) return;
+      const fd = new FormData(); fd.append('command', cmd);
+      fetch('/send_input/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { inp.value = ''; refreshLiveLog(); }
+          else showToast(d.message || 'Failed', 'error');
+        });
+    }
+    document.getElementById('console-input')?.addEventListener('keypress', e => { if (e.key === 'Enter') sendConsoleCmd(); });
+
+    function loadFiles(subpath = null) {
+      if (subpath !== null) currentPath = subpath;
+      if (!currentServer) return;
+      fetch(`/files/${encodeURIComponent(currentServer)}?path=${encodeURIComponent(currentPath)}`)
+        .then(r => r.json()).then(d => {
+          document.getElementById('current-path-display').textContent = '/' + currentPath;
+          const list = document.getElementById('file-list');
+          list.innerHTML = '';
+          if (currentPath) {
+            const parent = currentPath.split('/').slice(0, -1).join('/');
+            const up = document.createElement('div');
+            up.className = 'flex items-center p-2.5 rounded-xl bg-white/5 hover:bg-white/10 cursor-pointer text-xs mono';
+            up.innerHTML = '<i class="fas fa-level-up-alt text-neon mr-3"></i>.. (Parent Folder)';
+            up.onclick = () => loadFiles(parent);
+            list.appendChild(up);
+          }
+          if (!d.files || !d.files.length) {
+            list.innerHTML += '<div class="text-center py-10 text-xs text-slate-500">Folder is empty. Upload or create a file above.</div>';
+            return;
+          }
+          d.files.forEach(f => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-black/40 border border-white/5 hover:border-neon/40 text-xs';
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2.5 min-w-0 flex-1 ' + (f.type === 'dir' ? 'cursor-pointer' : '');
+            left.innerHTML = `<i class="fas ${f.type === 'dir' ? 'fa-folder text-amber-400' : 'fa-file-code text-cyan-400'}"></i>
+              <span class="truncate font-semibold text-white"></span>
+              <span class="text-[10px] text-slate-500 mono shrink-0">${f.size}</span>`;
+            left.querySelector('span').textContent = f.name;
+            if (f.type === 'dir') {
+              left.onclick = () => loadFiles(currentPath ? currentPath + '/' + f.name : f.name);
+            }
+            const right = document.createElement('div');
+            right.className = 'flex items-center gap-1.5 shrink-0';
+            if (f.type === 'file') {
+              const eBtn = document.createElement('button');
+              eBtn.className = 'px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white';
+              eBtn.innerHTML = '<i class="fas fa-edit"></i>';
+              eBtn.onclick = () => editFile(f.name);
+              const dLink = document.createElement('a');
+              dLink.href = `/download/${encodeURIComponent(currentServer)}/${encodeURIComponent(f.name)}?path=${encodeURIComponent(currentPath)}`;
+              dLink.className = 'px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-300';
+              dLink.innerHTML = '<i class="fas fa-download"></i>';
+              right.append(eBtn, dLink);
+            }
+            const delBtn = document.createElement('button');
+            delBtn.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/35 text-red-300';
+            delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+            delBtn.onclick = () => deleteFile(f.name);
+            right.append(delBtn);
+            row.append(left, right);
+            list.appendChild(row);
+          });
+        });
+    }
+
+    function uploadFiles() {
+      const inp = document.getElementById('upload-input');
+      if (!inp.files.length || !currentServer) return;
+      const fd = new FormData();
+      for (const f of inp.files) fd.append('file', f);
+      fd.append('path', currentPath);
+      fetch('/upload/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          inp.value = '';
+          if (d.status === 'ok') { showToast(d.message || 'Uploaded!'); loadFiles(); }
+          else showToast(d.error || 'Upload failed', 'error');
+        });
+    }
+
+    function openNewFileModal() {
+      document.getElementById('new-filename').value = '';
+      document.getElementById('new-file-content').value = '';
+      document.getElementById('newFileModal').classList.remove('hidden');
+    }
+    function submitNewFile() {
+      const name = document.getElementById('new-filename').value.trim();
+      const content = document.getElementById('new-file-content').value;
+      if (!name) return showToast('Enter a filename', 'error');
+      const fd = new FormData();
+      fd.append('filename', name); fd.append('path', currentPath); fd.append('content', content);
+      fetch('/create_file/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') {
+            document.getElementById('newFileModal').classList.add('hidden');
+            showToast('File created!'); loadFiles();
+          } else showToast(d.error || 'Error', 'error');
+        });
+    }
+    function createNewFolder() {
+      const name = prompt('Enter new folder name:');
+      if (!name) return;
+      const fd = new FormData(); fd.append('name', name); fd.append('path', currentPath);
+      fetch('/create_folder/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast('Folder created!'); loadFiles(); }
+          else showToast(d.error || 'Error', 'error');
+        });
+    }
+    function editFile(name) {
+      editingFile = name;
+      fetch(`/file_content/${encodeURIComponent(currentServer)}?filename=${encodeURIComponent(name)}&path=${encodeURIComponent(currentPath)}`)
+        .then(r => r.json()).then(d => {
+          if (d.content !== undefined) {
+            document.getElementById('edit-title').textContent = 'Editing: ' + name;
+            document.getElementById('edit-content').value = d.content;
+            document.getElementById('editModal').classList.remove('hidden');
+          } else showToast(d.error || 'Cannot open file', 'error');
+        });
+    }
+    function saveEditedFile() {
+      const fd = new FormData();
+      fd.append('filename', editingFile); fd.append('path', currentPath);
+      fd.append('content', document.getElementById('edit-content').value);
+      fetch('/save_file/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') {
+            document.getElementById('editModal').classList.add('hidden');
+            showToast('File saved!'); loadFiles();
+          } else showToast(d.error || 'Save failed', 'error');
+        });
+    }
+    function deleteFile(name) {
+      if (!confirm('Delete ' + name + '?')) return;
+      fetch(`/delete_file/${encodeURIComponent(currentServer)}/${encodeURIComponent(name)}?path=${encodeURIComponent(currentPath)}`, { method: 'POST' })
+        .then(r => r.json()).then(() => { showToast('Deleted!'); loadFiles(); });
+    }
+
+    function packageAction(action) {
+      const type = document.getElementById('pkg-type').value;
+      const name = document.getElementById('pkg-name').value.trim();
+      if (!name) return showToast('Enter package name', 'error');
+      const fd = new FormData(); fd.append('type', type); fd.append('name', name);
+      const url = (action === 'install' ? '/install_pkg/' : '/uninstall_pkg/') + encodeURIComponent(currentServer);
+      fetch(url, { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') {
+          document.getElementById('pkg-name').value = '';
+          showToast('Module ' + action + ' started!');
+          switchManageTab('console');
+        } else showToast(d.error || 'Error', 'error');
+      });
+    }
+
+    function loadServerConfig() {
+      if (!currentServer) return;
+      fetch('/files/' + encodeURIComponent(currentServer)).then(r => r.json()).then(d => {
+        document.getElementById('config-cmd').value = d.cmd || '';
+        document.getElementById('config-cwd').value = d.cwd || '';
+        document.getElementById('config-auto-restart').checked = !!d.auto_restart;
+        document.getElementById('config-restart-interval').value = d.restart_interval || '1h';
+      });
+    }
+    function saveServerConfig() {
+      const fd = new FormData();
+      fd.append('cmd', document.getElementById('config-cmd').value);
+      fd.append('cwd', document.getElementById('config-cwd').value);
+      fd.append('auto_restart', String(document.getElementById('config-auto-restart').checked));
+      fd.append('restart_interval', document.getElementById('config-restart-interval').value);
+      fetch('/update_settings/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') showToast('Configuration saved!');
+          else showToast(d.error || 'Error', 'error');
+        });
+    }
+
+    // Telegram Bot 1-Click
+    function deployTelegramBot() {
+      const token = document.getElementById('tg-bot-token').value.trim();
+      if (!token) return showToast('Enter BotFather token', 'error');
+      const fd = new FormData(); fd.append('token', token);
+      fetch('/telegram_bot', { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') {
+          showToast('Telegram Bot created! Redirecting...');
+          setTimeout(() => location.reload(), 900);
+        } else showToast(d.error || 'Failed', 'error');
+      });
+    }
+
+    // In-Dashboard Redeem Code
+    function applyDashboardRedeem() {
+      const code = document.getElementById('dash-redeem-code').value.trim();
+      if (!code) return showToast('Enter a redeem code', 'error');
+      const fd = new FormData(); fd.append('code', code);
+      fetch('/dashboard/redeem', { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') {
+          showToast(d.message);
+          setTimeout(() => location.reload(), 1200);
+        } else showToast(d.error || 'Invalid code', 'error');
+      });
+    }
+
+    // Change Password
+    function changeMyPassword() {
+      const fd = new FormData();
+      fd.append('old_password', document.getElementById('old-pw').value);
+      fd.append('new_password', document.getElementById('new-pw').value);
+      fetch('/dashboard/change_password', { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') {
+          showToast(d.message);
+          document.getElementById('old-pw').value = '';
+          document.getElementById('new-pw').value = '';
+        } else showToast(d.error || 'Error', 'error');
+      });
+    }
+
+    // Live System Stats
+    setInterval(() => {
+      fetch('/system_stats').then(r => r.json()).then(d => {
+        if (d.cpu !== undefined) {
+          document.getElementById('cpu-usage').textContent = d.cpu + '%';
+          document.getElementById('ram-usage').textContent = d.ram + '%';
+        }
+      }).catch(() => {});
+    }, 5000);
+  </script>
+</body>
+</html>

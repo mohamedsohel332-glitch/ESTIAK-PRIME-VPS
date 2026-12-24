@@ -1,0 +1,166 @@
+{% extends "base_public.html" %}
+{% block body %}
+<!-- Hero Section -->
+<section class="relative overflow-hidden pt-16 pb-14 sm:pt-24 sm:pb-20">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass border-neon text-xs font-bold text-neon mb-6">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+      24/7 KEEP-ALIVE ENGINE ACTIVE • INSTANT CLOUD VPS
+    </div>
+
+    <h1 class="text-4xl sm:text-6xl font-black tracking-tight leading-tight max-w-4xl mx-auto mb-6">
+      Host Your Bots &amp; Code on <span class="grad-text">{{ config.site_header }}</span>
+    </h1>
+
+    <p class="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed mb-9">
+      Private isolated customer dashboards for <span class="mono text-neon">.py</span>,
+      <span class="mono text-neon">.js</span>, <span class="mono text-neon">.sh</span> &amp; <span class="mono text-neon">.zip</span> projects.
+      Live interactive console, built-in code editor, one-click module installer, and auto-restart uptime protection.
+    </p>
+
+    <div class="flex flex-wrap items-center justify-center gap-3.5 mb-14">
+      <a href="/pricing" class="btn-neon px-7 py-3.5 rounded-xl text-sm sm:text-base flex items-center gap-2">
+        <i class="fas fa-bolt"></i> View VPS Plans ({{ pricing.currency_code }})
+      </a>
+      <a href="/redeem" class="glass hover:bg-white/10 px-7 py-3.5 rounded-xl text-sm sm:text-base font-bold text-white border-neon flex items-center gap-2 transition">
+        <i class="fas fa-ticket-alt text-neon"></i> Redeem Code
+      </a>
+      <a href="/login" class="glass hover:bg-white/10 px-7 py-3.5 rounded-xl text-sm sm:text-base font-bold text-slate-200 flex items-center gap-2 transition">
+        <i class="fas fa-sign-in-alt"></i> Customer Login
+      </a>
+    </div>
+
+    <!-- Live Platform Metrics -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+      <div class="glass rounded-2xl p-4">
+        <div class="text-2xl sm:text-3xl font-black text-neon">99.9%</div>
+        <div class="text-xs text-slate-400 mt-1">Keep-Alive Uptime</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="text-2xl sm:text-3xl font-black text-white">200 MB</div>
+        <div class="text-xs text-slate-400 mt-1">ZIP &amp; File Upload</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="text-2xl sm:text-3xl font-black text-cyan-400">100%</div>
+        <div class="text-xs text-slate-400 mt-1">Private User Isolation</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="text-2xl sm:text-3xl font-black text-emerald-400">Instant</div>
+        <div class="text-xs text-slate-400 mt-1">Redeem &amp; Auto-Login</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Grid -->
+<section class="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="text-center mb-10">
+    <h2 class="text-2xl sm:text-3xl font-black text-white">Everything You Need in a Pro VPS Panel</h2>
+    <p class="text-slate-400 text-sm mt-2">Built for Telegram bots, APIs, automation scripts, and 24/7 background apps.</p>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg mb-4">
+        <i class="fas fa-user-shield"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">Private Customer Dashboards</h3>
+      <p class="text-sm text-slate-400">Every customer gets their own username, password, auto-login link, and completely isolated file workspace.</p>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 text-lg mb-4">
+        <i class="fas fa-terminal"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">Interactive Live Console</h3>
+      <p class="text-sm text-slate-400">Stream real-time stdout/stderr logs, send live terminal commands directly to running processes, and copy logs in one click.</p>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-lg mb-4">
+        <i class="fas fa-code"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">Full File Manager &amp; Editor</h3>
+      <p class="text-sm text-slate-400">Upload multiple files or ZIP archives (auto-extracted), create folders, edit code right in your browser, and download backups.</p>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg mb-4">
+        <i class="fas fa-cubes"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">One-Click pip &amp; npm Packages</h3>
+      <p class="text-sm text-slate-400">Install or uninstall Python and Node.js packages directly from your dashboard with live installation console output.</p>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-pink-400 text-lg mb-4">
+        <i class="fas fa-sync-alt"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">Auto-Restart &amp; Keep-Alive</h3>
+      <p class="text-sm text-slate-400">Automatic crash recovery every 30 seconds plus built-in 5-minute Keep-Alive heartbeat to keep servers online non-stop.</p>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover">
+      <div class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 text-lg mb-4">
+        <i class="fab fa-telegram-plane"></i>
+      </div>
+      <h3 class="font-bold text-white text-lg mb-2">1-Click Telegram Bot Deploy</h3>
+      <p class="text-sm text-slate-400">Paste your BotFather token and launch a pre-configured 24/7 Telegram bot in seconds—or upload your custom bot ZIP.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing Plans Section -->
+<section id="pricing" class="py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="text-center mb-12">
+    <span class="text-xs font-bold uppercase tracking-widest text-neon">TRANSPARENT {{ pricing.currency_code }} PRICING</span>
+    <h2 class="text-3xl sm:text-4xl font-black text-white mt-2">Choose Your VPS Plan</h2>
+    <p class="text-slate-400 text-sm mt-2">Pay via bKash or Telegram and get instant account access or Redeem Code.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    {% for p in pricing.plans %}
+    <div class="glass rounded-2xl p-6 flex flex-col justify-between card-hover relative {% if p.popular %}border-2 border-neon shadow-2xl{% endif %}">
+      {% if p.badge %}
+      <div class="absolute -top-3 left-1/2 -translate-x-1/2">
+        <span class="px-3.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase {% if p.popular %}btn-neon{% else %}bg-slate-800 text-slate-200 border border-white/15{% endif %}">
+          {{ p.badge }}
+        </span>
+      </div>
+      {% endif %}
+
+      <div class="pt-3">
+        <h3 class="text-xl font-extrabold text-white text-center">{{ p.name }}</h3>
+        <div class="text-center my-5">
+          <span class="text-4xl font-black text-neon">{{ pricing.currency }}{{ p.price }}</span>
+          <span class="text-xs text-slate-400 block mt-1">{{ p.duration }} • Up to {{ p.max_servers if p.max_servers > 0 else 'Unlimited' }} Server(s)</span>
+        </div>
+
+        <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 border-t border-white/10 pt-4 mb-6">
+          {% for feat in p.features.split(',') %}
+          {% if feat.strip() %}
+          <li class="flex items-start gap-2">
+            <i class="fas fa-check-circle text-neon mt-0.5 shrink-0"></i>
+            <span>{{ feat.strip() }}</span>
+          </li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+
+      <button onclick='openBuyModal({{ p.name|tojson }}, {{ p.price|tojson }}, {{ p.duration|tojson }})'
+              class="w-full py-3 rounded-xl text-sm font-bold transition {% if p.popular %}btn-neon{% else %}bg-white/10 hover:bg-white/20 text-white border border-white/10{% endif %}">
+        <i class="fas fa-shopping-bag mr-1.5"></i> Order Now
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Redeem CTA Banner -->
+<section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="glass rounded-3xl p-8 sm:p-10 border-neon text-center relative overflow-hidden">
+    <h3 class="text-2xl sm:text-3xl font-black text-white mb-3">Have a PRIME ESTIAK Redeem Code?</h3>
+    <p class="text-slate-300 text-sm max-w-xl mx-auto mb-6">
+      Activate your private VPS dashboard in 10 seconds with your own custom username &amp; password—no waiting required.
+    </p>
+    <a href="/redeem" class="btn-neon inline-flex items-center gap-2 px-8 py-3.5 rounded-xl text-sm font-black">
+      <i class="fas fa-ticket-alt"></i> Activate Redeem Code Now
+    </a>
+  </div>
+</section>
+{% endblock %}

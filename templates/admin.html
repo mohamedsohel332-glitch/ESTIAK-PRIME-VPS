@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Control Center — {{ config.site_title }}</title>
+  <link rel="icon" href="{{ config.icon_url }}">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: {{ colors.primary }};
+      --secondary: {{ colors.secondary }};
+      --accent: {{ colors.accent }};
+      --danger: {{ colors.danger }};
+      --bg: #050814;
+      --surface: rgba(14, 20, 40, 0.80);
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: {{ config.fonts.get(config.font_family, "'Inter', sans-serif") }};
+      background: var(--bg);
+      color: #eef2ff;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(850px 520px at 5% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%),
+        radial-gradient(750px 500px at 95% 100%, rgba(99, 102, 241, 0.15), transparent 60%);
+      background-attachment: fixed;
+    }
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #030712;
+      font-weight: 800;
+      transition: all 0.2s;
+      box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+    .btn-neon:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .text-neon { color: var(--primary); }
+    .border-neon { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .sidebar {
+      position: fixed; left: -280px; top: 0; bottom: 0; width: 270px; z-index: 60;
+      background: rgba(8, 12, 26, 0.97); backdrop-filter: blur(18px);
+      border-right: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+      transition: left 0.28s ease; overflow-y: auto;
+    }
+    .sidebar.open { left: 0; }
+    @media (min-width: 1024px) {
+      .sidebar { left: 0; }
+      .main-shell { margin-left: 270px; }
+    }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 11px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      color: #94a3b8; transition: all 0.2s; text-align: left;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .nav-btn.active {
+      background: color-mix(in srgb, var(--primary) 16%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .main-view { display: none; }
+    .main-view.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 6px; }
+    .tab-active { border-bottom: 2px solid var(--primary); color: var(--primary) !important; opacity: 1 !important; }
+    .color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+    .color-item {
+      text-align: center; padding: 8px 4px; border-radius: 10px;
+      background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .color-item:hover { transform: scale(1.05); border-color: var(--primary); }
+    .color-item .dot { width: 26px; height: 26px; border-radius: 50%; margin: 0 auto 5px; border: 2px solid rgba(255,255,255,0.25); }
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      padding: 12px 20px; border-radius: 12px; font-size: 13px; font-weight: 700;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.5); display: none;
+    }
+    .toast.success { background: #059669; color: #fff; border: 1px solid #34d399; }
+    .toast.error { background: #dc2626; color: #fff; border: 1px solid #f87171; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast"></div>
+  <div id="sidebarOverlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-black/75 z-50 lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar flex flex-col justify-between p-4">
+    <div>
+      <div class="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-neon mb-5">
+        <img src="{{ config.profile_image or '/static/profile.jpg' }}" alt="Admin" class="w-11 h-11 rounded-full object-cover border-2 border-neon shrink-0">
+        <div class="min-w-0">
+          <div class="font-black text-white text-sm truncate">ADMIN CONSOLE</div>
+          <span class="text-[10px] font-bold text-neon tracking-wider">👑 PRIME ESTIAK ROOT</span>
+        </div>
+      </div>
+
+      <nav class="space-y-1">
+        <button class="nav-btn active" id="nav-dashboard" onclick="switchView('dashboard')"><i class="fas fa-chart-line w-4"></i> Dashboard</button>
+        <button class="nav-btn" id="nav-users" onclick="switchView('users')"><i class="fas fa-users w-4"></i> Customers ({{ total_users }})</button>
+        <button class="nav-btn" id="nav-redeem" onclick="switchView('redeem')"><i class="fas fa-ticket-alt w-4"></i> Redeem Codes ({{ active_codes }})</button>
+        <button class="nav-btn" id="nav-servers" onclick="switchView('servers')"><i class="fas fa-server w-4"></i> All Servers ({{ total_count }})</button>
+        <button class="nav-btn" id="nav-pricing" onclick="switchView('pricing')"><i class="fas fa-tags w-4"></i> Pricing ({{ pricing.currency_code }})</button>
+        <button class="nav-btn" id="nav-settings" onclick="switchView('settings')"><i class="fas fa-palette w-4"></i> Themes &amp; Settings</button>
+      </nav>
+    </div>
+
+    <div class="space-y-1.5 pt-4 border-t border-white/10">
+      <a href="/" target="_blank" class="nav-btn"><i class="fas fa-external-link-alt w-4 text-cyan-400"></i> View Live Storefront</a>
+      <a href="/logout" class="nav-btn text-red-400 hover:text-red-300"><i class="fas fa-sign-out-alt w-4"></i> Logout Admin</a>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="main-shell min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-40 glass border-b border-white/10 px-4 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden text-xl text-neon p-1.5 rounded-lg bg-white/5">
+            <i class="fas fa-bars"></i>
+          </button>
+          <img src="{{ config.icon_url }}" alt="Icon" class="w-6 h-6 hidden sm:block">
+          <h1 class="text-sm sm:text-base font-black text-white tracking-wide">{{ config.site_header }} <span class="text-neon text-xs font-mono ml-1">[ADMIN]</span></h1>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] mono">
+          <div class="bg-black/50 border border-white/10 px-3 py-1.5 rounded-xl">
+            CPU: <b id="cpu-usage" class="text-neon">{{ cpu }}%</b> | RAM: <b id="ram-usage" class="text-cyan-400">{{ ram }}%</b>
+          </div>
+          <div class="hidden sm:block bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-emerald-300 font-bold">
+            ⏱ <span id="uptime-display">0h 0m</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="p-4 sm:p-6 flex-1 max-w-7xl w-full mx-auto">
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: DASHBOARD OVERVIEW -->
+      <!-- ========================================================= -->
+      <section id="view-dashboard" class="main-view active space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Total Customers</div>
+            <div class="text-3xl font-black text-white mt-1">{{ total_users }}</div>
+            <div class="text-[11px] text-emerald-400 mt-1">{{ active_users }} Active</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Total Servers</div>
+            <div class="text-3xl font-black text-white mt-1">{{ total_count }}</div>
+            <div class="text-[11px] text-slate-400 mt-1">Admin + Customer</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Running Online</div>
+            <div class="text-3xl font-black text-neon mt-1">{{ running_count }}</div>
+            <div class="text-[11px] text-slate-400 mt-1">Live Processes</div>
+          </div>
+          <div class="glass rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Stopped</div>
+            <div class="text-3xl font-black text-rose-400 mt-1">{{ total_count - running_count }}</div>
+            <div class="text-[11px] text-slate-400 mt-1">Idle Servers</div>
+          </div>
+          <div class="glass rounded-2xl p-4 col-span-2 lg:col-span-1">
+            <div class="text-xs text-slate-400">Active Redeem Codes</div>
+            <div class="text-3xl font-black text-amber-300 mt-1">{{ active_codes }}</div>
+            <div class="text-[11px] text-slate-400 mt-1">Ready to sell</div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-5 border-neon">
+          <h3 class="font-bold text-white text-sm mb-3"><i class="fas fa-heartbeat text-neon mr-2"></i>System Engines Status</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="bg-black/40 border border-white/10 rounded-xl p-3 flex justify-between items-center">
+              <span class="text-slate-300">Render Keep-Alive (5m ping)</span>
+              <span class="text-neon font-black">● ACTIVE</span>
+            </div>
+            <div class="bg-black/40 border border-white/10 rounded-xl p-3 flex justify-between items-center">
+              <span class="text-slate-300">Auto-Restart Engine (30s)</span>
+              <span class="text-neon font-black">● ACTIVE</span>
+            </div>
+            <div class="bg-black/40 border border-white/10 rounded-xl p-3 flex justify-between items-center">
+              <span class="text-slate-300">Auto-Expiry Watcher (60s)</span>
+              <span class="text-neon font-black">● ACTIVE</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <button onclick="switchView('users')" class="glass hover:border-neon rounded-2xl p-5 text-left transition">
+            <i class="fas fa-user-plus text-2xl text-neon mb-3"></i>
+            <div class="font-bold text-white">Create Customer VPS</div>
+            <p class="text-xs text-slate-400 mt-1">Issue private login &amp; auto-login link</p>
+          </button>
+          <button onclick="switchView('redeem')" class="glass hover:border-neon rounded-2xl p-5 text-left transition">
+            <i class="fas fa-ticket-alt text-2xl text-amber-400 mb-3"></i>
+            <div class="font-bold text-white">Generate Redeem Codes</div>
+            <p class="text-xs text-slate-400 mt-1">Sell instant VPS keys via bKash/Telegram</p>
+          </button>
+          <button onclick="switchView('pricing')" class="glass hover:border-neon rounded-2xl p-5 text-left transition">
+            <i class="fas fa-tags text-2xl text-cyan-400 mb-3"></i>
+            <div class="font-bold text-white">Edit {{ pricing.currency_code }} Pricing</div>
+            <p class="text-xs text-slate-400 mt-1">Update live storefront plans &amp; bKash info</p>
+          </button>
+          <button onclick="switchView('servers')" class="glass hover:border-neon rounded-2xl p-5 text-left transition">
+            <i class="fas fa-server text-2xl text-indigo-400 mb-3"></i>
+            <div class="font-bold text-white">Control All Servers</div>
+            <p class="text-xs text-slate-400 mt-1">Manage Admin &amp; Customer scripts live</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 2: CUSTOMERS MANAGEMENT -->
+      <!-- ========================================================= -->
+      <section id="view-users" class="main-view space-y-6">
+        <div class="glass rounded-2xl p-6 border-neon">
+          <h2 class="text-lg font-black text-white mb-4"><i class="fas fa-user-plus text-neon mr-2"></i>Create New Customer Account</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <input id="cu-username" placeholder="Username (e.g. rahim01)" class="bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            <input id="cu-password" placeholder="Password" class="bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            <select id="cu-plan-preset" onchange="applyPlanPreset('cu')" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+              <option value="">-- Plan Preset --</option>
+              {% for p in pricing.plans %}
+              <option value="{{ p.name }}" data-hours="{{ p.hours }}" data-max="{{ p.max_servers }}">{{ p.name }} ({{ pricing.currency }}{{ p.price }})</option>
+              {% endfor %}
+            </select>
+            <input id="cu-hours" type="number" step="0.5" value="168" placeholder="Hours (0=Lifetime)" title="0 = Lifetime" class="bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            <input id="cu-max-servers" type="number" value="3" placeholder="Max Servers" title="0 = Unlimited" class="bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            <button onclick="createCustomer()" class="btn-neon rounded-xl py-2.5 px-4 text-sm">Create User</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">Tip: Select a Plan Preset to auto-fill hours &amp; server limit. Set Hours = <b>0</b> for Lifetime validity.</p>
+        </div>
+
+        <div class="glass rounded-2xl p-5 overflow-hidden">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-black text-white"><i class="fas fa-users text-neon mr-2"></i>All Customers ({{ total_users }})</h2>
+          </div>
+          {% if users %}
+          <div class="overflow-x-auto custom-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Password</th>
+                  <th>Plan / Servers</th>
+                  <th>Validity</th>
+                  <th>Auto-Login</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for uname, u in users.items() %}
+                {% set exp = u.get('expires_at', 0) %}
+                {% set rem = (exp - now) if exp > 0 else 0 %}
+                {% set is_exp = (exp > 0 and rem <= 0) %}
+                <tr>
+                  <td>
+                    <div class="font-bold text-white">{{ uname }}</div>
+                    {% if u.get('blocked') %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300">BLOCKED</span>
+                    {% elif is_exp %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">EXPIRED</span>
+                    {% else %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">ACTIVE</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <button onclick='copyVal({{ u.password|tojson }}, "Password copied!")' class="mono text-xs bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-lg text-cyan-300">
+                      {{ u.password }} <i class="fas fa-copy ml-1 opacity-60"></i>
+                    </button>
+                  </td>
+                  <td>
+                    <div class="text-xs font-bold text-white">{{ u.get('plan', 'Pro VPS') }}</div>
+                    <div class="text-[11px] text-slate-400">{{ user_server_counts.get(uname, 0) }} / {{ u.get('max_servers', 3) if u.get('max_servers', 3) > 0 else '∞' }} servers</div>
+                  </td>
+                  <td>
+                    {% if exp == 0 %}
+                      <span class="text-xs font-black text-neon">∞ LIFETIME</span>
+                    {% elif rem > 0 %}
+                      <span class="text-xs font-bold text-emerald-300">{{ (rem / 3600)|round(1) }}h left</span>
+                    {% else %}
+                      <span class="text-xs font-bold text-red-400">Expired</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <button onclick='copyVal({{ (base_url ~ "/auto/" ~ u.token)|tojson }}, "Auto-Login Link copied!")'
+                            class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold">
+                      <i class="fas fa-link mr-1"></i>Copy Link
+                    </button>
+                  </td>
+                  <td>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button onclick='extendCustomer({{ uname|tojson }})' class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-xs font-bold" title="Extend Hours">+Time</button>
+                      <button onclick='openEditUser({{ uname|tojson }}, {{ u.password|tojson }}, {{ u.get("plan","Pro VPS")|tojson }}, {{ u.get("max_servers",3) }})' class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 text-xs font-bold" title="Edit"><i class="fas fa-edit"></i></button>
+                      <button onclick='toggleBlockCustomer({{ uname|tojson }})' class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-xs font-bold" title="Block/Unblock">
+                        <i class="fas {{ 'fa-unlock' if u.get('blocked') else 'fa-ban' }}"></i>
+                      </button>
+                      <button onclick='deleteCustomer({{ uname|tojson }})' class="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold" title="Delete"><i class="fas fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-xs text-slate-400 text-center py-8">No customers yet. Create one above or generate a Redeem Code!</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 3: REDEEM CODES MANAGER -->
+      <!-- ========================================================= -->
+      <section id="view-redeem" class="main-view space-y-6">
+        <div class="glass rounded-2xl p-6 border-neon">
+          <h2 class="text-lg font-black text-white mb-4"><i class="fas fa-ticket-alt text-neon mr-2"></i>Generate Redeem Codes</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+            <input id="rc-code" placeholder="Custom Code (blank=Auto)" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white mono uppercase outline-none">
+            <select id="rc-plan-preset" onchange="applyPlanPreset('rc')" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+              <option value="">-- Plan Preset --</option>
+              {% for p in pricing.plans %}
+              <option value="{{ p.name }}" data-hours="{{ p.hours }}" data-max="{{ p.max_servers }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+            <input id="rc-hours" type="number" step="0.5" value="720" placeholder="Hours (0=Life)" title="Hours (0 = Lifetime)" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+            <input id="rc-max-servers" type="number" value="5" placeholder="Max Servers" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+            <input id="rc-max-uses" type="number" value="1" placeholder="Max Uses" title="Max Uses per code" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+            <input id="rc-count" type="number" min="1" max="20" value="1" placeholder="Qty" title="How many codes to generate" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+            <button onclick="generateRedeemCodes()" class="btn-neon rounded-xl py-2.5 px-4 text-sm">Generate</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">Leave Custom Code blank to auto-generate random codes like <code>ESTIAK-A1B2-C3D4</code>. Hours = 0 means Lifetime.</p>
+        </div>
+
+        <div class="glass rounded-2xl p-5 overflow-hidden">
+          <h2 class="text-lg font-black text-white mb-4">All Redeem Codes ({{ redeem_codes|length }})</h2>
+          {% if redeem_codes %}
+          <div class="overflow-x-auto custom-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Plan</th>
+                  <th>Validity</th>
+                  <th>Limit</th>
+                  <th>Uses</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for code, c in redeem_codes.items() %}
+                <tr>
+                  <td>
+                    <button onclick='copyVal({{ code|tojson }}, "Redeem Code copied!")' class="mono font-bold text-neon bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-lg text-xs">
+                      {{ code }} <i class="fas fa-copy ml-1"></i>
+                    </button>
+                  </td>
+                  <td class="font-semibold text-white">{{ c.plan }}</td>
+                  <td class="text-xs text-slate-300">{{ 'Lifetime ∞' if c.hours == 0 else (c.hours ~ ' hours') }}</td>
+                  <td class="text-xs text-slate-300">{{ c.max_servers if c.max_servers > 0 else '∞' }} srv</td>
+                  <td class="text-xs mono">{{ c.used_count }} / {{ c.max_uses if c.max_uses > 0 else '∞' }}</td>
+                  <td>
+                    {% if c.active %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">ACTIVE</span>
+                    {% else %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">USED / OFF</span>
+                    {% endif %}
+                  </td>
+                  <td class="flex items-center gap-1.5">
+                    <button onclick='copyVal({{ (base_url ~ "/redeem?code=" ~ code)|tojson }}, "Direct Redeem Link copied!")' class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 text-xs font-bold" title="Copy Direct Link"><i class="fas fa-link"></i></button>
+                    <button onclick='toggleRedeem({{ code|tojson }})' class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-xs font-bold" title="Toggle Active"><i class="fas fa-power-off"></i></button>
+                    <button onclick='deleteRedeem({{ code|tojson }})' class="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-bold" title="Delete"><i class="fas fa-trash"></i></button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-xs text-slate-400 text-center py-8">No redeem codes generated yet.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 4: ALL SERVERS CONTROL -->
+      <!-- ========================================================= -->
+      <section id="view-servers" class="main-view space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button onclick="filterServers('all')" class="srv-filter px-3.5 py-1.5 rounded-xl text-xs font-bold btn-neon">All ({{ total_count }})</button>
+            <button onclick="filterServers('admin')" class="srv-filter px-3.5 py-1.5 rounded-xl text-xs font-bold glass text-slate-300">Admin Only</button>
+            <button onclick="filterServers('customers')" class="srv-filter px-3.5 py-1.5 rounded-xl text-xs font-bold glass text-slate-300">Customers Only</button>
+          </div>
+          <button onclick="document.getElementById('createModal').classList.remove('hidden')" class="btn-neon px-4 py-2 rounded-xl text-xs sm:text-sm">
+            <i class="fas fa-plus mr-1"></i> Deploy Server
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4" id="server-cards-grid">
+          {% for sid, s in servers.items() %}
+          <div class="glass rounded-2xl overflow-hidden server-item border {% if s.status == 'running' %}border-neon{% else %}border-white/10{% endif %}" data-owner="{{ s.owner }}">
+            <div class="h-1 w-full" style="background: {{ 'var(--primary)' if s.status == 'running' else 'var(--danger)' }};"></div>
+            <div class="p-5">
+              <div class="flex justify-between items-start gap-2 mb-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-extrabold text-base text-white truncate">{{ s.display_name }}</h3>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold {% if s.owner == 'admin' %}bg-amber-500/20 text-amber-300{% else %}bg-cyan-500/20 text-cyan-300{% endif %}">
+                      <i class="fas fa-user mr-1"></i>{{ s.owner }}
+                    </span>
+                  </div>
+                  <p class="text-[11px] mono text-slate-400 truncate mt-1">$ {{ s.cmd }}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 {% if s.status == 'running' %}bg-emerald-500/15 text-emerald-300 border border-emerald-500/40{% else %}bg-red-500/15 text-red-300 border border-red-500/40{% endif %}">
+                  {{ s.status }}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-5 gap-2">
+                {% if s.status == 'running' %}
+                <a href="/admin/action/{{ sid }}/stop" class="py-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 flex justify-center" title="Stop"><i class="fas fa-stop"></i></a>
+                <a href="/admin/action/{{ sid }}/restart" class="py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 flex justify-center" title="Restart"><i class="fas fa-sync"></i></a>
+                {% else %}
+                <a href="/admin/action/{{ sid }}/start" class="py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 flex justify-center" title="Start"><i class="fas fa-play"></i></a>
+                <a href="/admin/action/{{ sid }}/delete" onclick="return confirm('Delete {{ s.display_name }}?')" class="py-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 flex justify-center" title="Delete"><i class="fas fa-trash"></i></a>
+                {% endif %}
+                <button onclick='openSettings({{ sid|tojson }}, {{ s.display_name|tojson }})' class="py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 flex justify-center" title="Console &amp; Config"><i class="fas fa-cog"></i></button>
+                <button onclick='toggleLog({{ sid|tojson }})' class="py-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10 flex justify-center" title="Inline Logs"><i class="fas fa-eye"></i></button>
+                <button onclick='openFileManager({{ sid|tojson }}, {{ s.display_name|tojson }})' class="py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 flex justify-center" title="Files"><i class="fas fa-folder"></i></button>
+              </div>
+
+              <div id="log-box-{{ sid }}" class="hidden mt-3 pt-3 border-t border-white/10">
+                <pre id="log-{{ sid }}" class="bg-black/90 p-3 rounded-xl text-[11px] h-32 overflow-y-auto custom-scroll mono text-neon whitespace-pre-wrap">Loading...</pre>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="col-span-full glass rounded-2xl p-12 text-center text-slate-400 text-sm">
+            No servers deployed yet. Click "Deploy Server" above.
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 5: PRICING & STOREFRONT EDITOR (BDT) -->
+      <!-- ========================================================= -->
+      <section id="view-pricing" class="main-view space-y-6">
+        <div class="glass rounded-2xl p-6 border-neon space-y-5">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-xl font-black text-white"><i class="fas fa-tags text-neon mr-2"></i>Pricing &amp; Payment Settings</h2>
+              <p class="text-xs text-slate-400">All changes immediately update the public Storefront, Pricing page &amp; Buy Modal.</p>
+            </div>
+            <button onclick="savePricingAll()" class="btn-neon px-6 py-2.5 rounded-xl text-sm"><i class="fas fa-save mr-1.5"></i>Save Pricing Live</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Currency Symbol</label>
+              <input id="pr-currency" value="{{ pricing.currency }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Currency Code</label>
+              <input id="pr-currency-code" value="{{ pricing.currency_code }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">bKash Number</label>
+              <input id="pr-bkash" value="{{ pricing.bkash_number }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Telegram Handle</label>
+              <input id="pr-telegram" value="{{ pricing.telegram }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Telegram Order URL</label>
+              <input id="pr-telegram-url" value="{{ pricing.telegram_url }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Contact Phone</label>
+              <input id="pr-phone" value="{{ pricing.phone }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Payment Instruction Note (shown in Buy Modal)</label>
+            <textarea id="pr-note" rows="2" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">{{ pricing.payment_note }}</textarea>
+          </div>
+
+          <div class="pt-3 border-t border-white/10">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-bold text-white text-sm">VPS Packages</h3>
+              <button onclick="addPlanRow()" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white"><i class="fas fa-plus mr-1"></i>Add New Plan</button>
+            </div>
+            <div id="plans-editor" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 6: SITE & 20 THEMES SETTINGS -->
+      <!-- ========================================================= -->
+      <section id="view-settings" class="main-view">
+        <div class="glass rounded-2xl p-6 space-y-5 max-w-4xl">
+          <h2 class="text-xl font-black text-white"><i class="fas fa-palette text-neon mr-2"></i>Site Branding, 20 Themes &amp; Security</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Site Title</label>
+              <input id="site-title" value="{{ config.site_title }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Site Header</label>
+              <input id="site-header" value="{{ config.site_header }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-slate-400 mb-1">Icon URL</label>
+              <input id="icon-url" value="{{ config.icon_url }}" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Color Theme (20 Themes)</label>
+              <select id="theme-mode" onchange="previewTheme(this.value)" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                {% for k, c in config.colors.items() %}
+                <option value="{{ k }}" {% if config.theme == k %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Font Style</label>
+              <select id="font-family" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                <option value="default" {% if config.font_family == 'default' %}selected{% endif %}>Default Modern</option>
+                <option value="hacker" {% if config.font_family == 'hacker' %}selected{% endif %}>Hacker</option>
+                <option value="terminal" {% if config.font_family == 'terminal' %}selected{% endif %}>Terminal</option>
+                <option value="code" {% if config.font_family == 'code' %}selected{% endif %}>Code Mono</option>
+                <option value="retro" {% if config.font_family == 'retro' %}selected{% endif %}>Retro</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-2">Quick Theme Preview (All 20 Themes)</label>
+            <div class="color-grid">
+              {% for k, c in config.colors.items() %}
+              <div class="color-item" onclick='previewTheme({{ k|tojson }})'>
+                <div class="dot" style="background: {{ c.primary }};"></div>
+                <span class="text-[10px] text-slate-300">{{ k|capitalize }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-white/10">
+            <label class="block text-xs text-slate-400 mb-1">Change Admin Secret Password (leave blank to keep current)</label>
+            <input type="password" id="new-admin-password" placeholder="Optional new Admin password (min 4 chars)" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+          </div>
+
+          <button onclick="saveSiteSettings()" class="btn-neon w-full py-3 rounded-xl text-sm"><i class="fas fa-save mr-1.5"></i>Save Site &amp; Theme Settings</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: DEPLOY SERVER (ADMIN OR ANY CUSTOMER) -->
+  <div id="createModal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-md p-6 border-neon">
+      <div class="flex justify-between items-center mb-5">
+        <h3 class="text-lg font-black text-white">Deploy New Server</h3>
+        <button onclick="document.getElementById('createModal').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <form action="/admin/create_server" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Assign Owner</label>
+          <select name="owner" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+            <option value="admin">👑 Admin (Personal)</option>
+            {% for uname in users %}
+            <option value="{{ uname }}">👤 Customer: {{ uname }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <input type="text" name="server_name" required placeholder="Server Name (e.g. AutoLikeBot)" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+        <input type="text" name="start_command" placeholder="Command (optional if .py/.js/.sh uploaded)" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+        <div class="border border-dashed border-neon rounded-xl p-4 text-center bg-black/40">
+          <input type="file" name="file" multiple class="text-xs text-slate-300 w-full">
+        </div>
+        <button type="submit" class="btn-neon w-full py-3 rounded-xl text-sm">Deploy Server</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT CUSTOMER -->
+  <div id="editUserModal" class="hidden fixed inset-0 z-[120] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-md p-6 border-neon space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-black text-white">Edit Customer: <span id="eu-name" class="text-neon"></span></h3>
+        <button onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Password</label>
+        <input id="eu-pw" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Plan Name</label>
+        <input id="eu-plan" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Max Servers (0 = Unlimited)</label>
+        <input id="eu-max" type="number" class="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-300">
+        <input type="checkbox" id="eu-regen"> Regenerate Auto-Login Link Token
+      </label>
+      <button onclick="submitEditUser()" class="btn-neon w-full py-2.5 rounded-xl text-sm">Save Customer</button>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN SERVER CONSOLE / CONFIG / PACKAGES -->
+  <div id="manageModal" class="hidden fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-3xl h-[82vh] flex flex-col border-neon overflow-hidden">
+      <div class="p-4 border-b border-white/10 flex justify-between items-center bg-black/40">
+        <div>
+          <h3 class="text-white font-black text-base" id="manage-title">Server Manager</h3>
+          <span id="manage-id" class="text-[11px] mono text-slate-400">--</span>
+        </div>
+        <button onclick="closeSettings()" class="text-slate-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      <div class="flex border-b border-white/10 bg-black/30 text-xs font-bold">
+        <button onclick="switchTab('console')" id="tab-console" class="flex-1 py-3 opacity-60 tab-active">CONSOLE</button>
+        <button onclick="switchTab('config')" id="tab-config" class="flex-1 py-3 opacity-60">CONFIG</button>
+        <button onclick="switchTab('packages')" id="tab-packages" class="flex-1 py-3 opacity-60">PACKAGES</button>
+      </div>
+      <div class="flex-1 overflow-hidden relative">
+        <div id="view-console" class="absolute inset-0 flex flex-col p-4">
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <button onclick="adminServerAction('start')" class="py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">▶ START</button>
+            <button onclick="adminServerAction('stop')" class="py-2 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-bold">■ STOP</button>
+            <button onclick="adminServerAction('restart')" class="py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">↻ RESTART</button>
+          </div>
+          <pre id="live-log" class="flex-1 bg-black/95 p-3.5 rounded-xl text-xs mono text-neon overflow-y-auto custom-scroll mb-3 border border-white/10 whitespace-pre-wrap">Loading...</pre>
+          <div class="flex gap-2">
+            <input type="text" id="console-input" placeholder="Send stdin command &amp; press Enter..." class="flex-1 bg-black/70 border border-white/15 rounded-xl px-4 py-2 text-white text-xs mono outline-none">
+            <button onclick="adminSendCommand()" class="btn-neon px-5 rounded-xl text-xs"><i class="fas fa-paper-plane"></i></button>
+          </div>
+        </div>
+        <div id="view-config" class="hidden absolute inset-0 p-5 overflow-y-auto space-y-4">
+          <input id="config-cmd" placeholder="Start Command" class="w-full bg-black/70 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white mono outline-none">
+          <input id="config-cwd" placeholder="Working Subdirectory" class="w-full bg-black/70 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white mono outline-none">
+          <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="config-auto-restart"> Auto-Restart</label>
+            <select id="config-restart-interval" class="bg-black/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="30s">30s</option><option value="5m">5m</option><option value="1h">1h</option><option value="24h">24h</option>
+            </select>
+          </div>
+          <button onclick="adminSaveConfig()" class="btn-neon w-full py-3 rounded-xl text-sm">Save Config</button>
+        </div>
+        <div id="view-packages" class="hidden absolute inset-0 p-5 overflow-y-auto space-y-4">
+          <div class="flex gap-2">
+            <select id="pkg-type" class="bg-black/70 border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="pip">PIP</option><option value="npm">NPM</option><option value="apt">APT</option><option value="pkg">PKG</option>
+            </select>
+            <input id="pkg-name" placeholder="Package name" class="flex-1 bg-black/70 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white mono outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="adminPackageAction('install')" class="btn-neon py-2.5 rounded-xl text-xs">INSTALL</button>
+            <button onclick="adminPackageAction('uninstall')" class="py-2.5 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold">UNINSTALL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN FILE MANAGER -->
+  <div id="fileModal" class="hidden fixed inset-0 z-[115] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-3xl h-[82vh] flex flex-col border-neon overflow-hidden">
+      <div class="p-4 border-b border-white/10 flex justify-between items-center bg-black/40">
+        <div>
+          <h3 class="text-white font-black text-base" id="file-title">File Manager</h3>
+          <span id="file-path" class="text-xs mono text-neon">/</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="px-3 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 text-xs font-bold cursor-pointer">
+            <i class="fas fa-upload mr-1"></i>Upload
+            <input type="file" id="admin-upload-input" multiple class="hidden" onchange="adminUploadFiles()">
+          </label>
+          <button onclick="closeFileManager()" class="text-slate-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 custom-scroll space-y-1.5" id="file-list">Loading...</div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN CODE EDITOR -->
+  <div id="editModal" class="hidden fixed inset-0 z-[160] bg-black/90 flex items-center justify-center p-4">
+    <div class="glass rounded-2xl w-full max-w-4xl h-[82vh] flex flex-col border-neon overflow-hidden">
+      <div class="px-5 py-3 border-b border-white/10 flex justify-between items-center bg-black/50">
+        <h3 class="font-bold text-white text-sm mono" id="edit-title">Edit File</h3>
+        <button onclick="document.getElementById('editModal').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+      </div>
+      <textarea id="edit-content" class="flex-1 bg-black/95 p-4 text-xs sm:text-sm mono text-neon outline-none resize-none custom-scroll"></textarea>
+      <div class="p-3.5 border-t border-white/10 flex justify-end gap-3 bg-black/50">
+        <button onclick="document.getElementById('editModal').classList.add('hidden')" class="px-5 py-2 rounded-xl bg-white/10 text-xs font-bold text-white">Cancel</button>
+        <button onclick="saveEditedFile()" class="btn-neon px-6 py-2 rounded-xl text-xs">Save File</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ALL_THEMES = {{ config.colors|tojson }};
+    let PLANS_DATA = {{ pricing.plans|tojson }};
+    let currentServer = null, logInterval = null, fileServer = null, filePath = '';
+    let currentEditFile = { name: '', path: '', server: '' };
+    let editTargetUser = '';
+
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + type;
+      t.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    function copyVal(text, msg) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg || 'Copied!')).catch(() => {});
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
+
+    function switchView(view) {
+      document.querySelectorAll('.main-view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById('view-' + view);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const nav = document.getElementById('nav-' + view);
+      if (nav) nav.classList.add('active');
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.add('hidden');
+      }
+      if (view === 'pricing') renderPlansEditor();
+    }
+
+    // Restore hash tab on reload
+    window.addEventListener('DOMContentLoaded', () => {
+      const hash = location.hash.replace('#', '');
+      if (['dashboard', 'users', 'redeem', 'servers', 'pricing', 'settings'].includes(hash)) {
+        switchView(hash);
+      }
+      renderPlansEditor();
+    });
+
+    function applyPlanPreset(prefix) {
+      const sel = document.getElementById(prefix + '-plan-preset');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      document.getElementById(prefix + '-hours').value = opt.dataset.hours;
+      document.getElementById(prefix + '-max-servers').value = opt.dataset.max;
+    }
+
+    // ---------------- CUSTOMERS ----------------
+    function createCustomer() {
+      const fd = new FormData();
+      fd.append('username', document.getElementById('cu-username').value.trim());
+      fd.append('password', document.getElementById('cu-password').value.trim());
+      fd.append('plan', document.getElementById('cu-plan-preset').value || 'Pro VPS');
+      fd.append('hours', document.getElementById('cu-hours').value || '24');
+      fd.append('max_servers', document.getElementById('cu-max-servers').value || '3');
+      fetch('/admin/users/create', { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') {
+            showToast(d.message);
+            location.hash = 'users';
+            setTimeout(() => location.reload(), 700);
+          } else showToast(d.error || 'Failed', 'error');
+        });
+    }
+
+    function extendCustomer(uname) {
+      const hrs = prompt(`Add hours for ${uname} (enter 0 for LIFETIME):`, '24');
+      if (hrs === null) return;
+      const fd = new FormData();
+      fd.append('hours', hrs);
+      if (hrs.trim() === '0') fd.append('lifetime', 'true');
+      fetch('/admin/users/extend/' + encodeURIComponent(uname), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast(d.message); location.hash = 'users'; setTimeout(() => location.reload(), 600); }
+          else showToast(d.error || 'Error', 'error');
+        });
+    }
+
+    function openEditUser(uname, pw, plan, maxSrv) {
+      editTargetUser = uname;
+      document.getElementById('eu-name').textContent = uname;
+      document.getElementById('eu-pw').value = pw;
+      document.getElementById('eu-plan').value = plan;
+      document.getElementById('eu-max').value = maxSrv;
+      document.getElementById('eu-regen').checked = false;
+      document.getElementById('editUserModal').classList.remove('hidden');
+    }
+
+    function submitEditUser() {
+      const fd = new FormData();
+      fd.append('password', document.getElementById('eu-pw').value.trim());
+      fd.append('plan', document.getElementById('eu-plan').value.trim());
+      fd.append('max_servers', document.getElementById('eu-max').value);
+      fd.append('regen_token', String(document.getElementById('eu-regen').checked));
+      fetch('/admin/users/update/' + encodeURIComponent(editTargetUser), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast(d.message); location.hash = 'users'; setTimeout(() => location.reload(), 600); }
+          else showToast(d.error || 'Error', 'error');
+        });
+    }
+
+    function toggleBlockCustomer(uname) {
+      fetch('/admin/users/toggle_block/' + encodeURIComponent(uname), { method: 'POST' })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast(d.message); location.hash = 'users'; setTimeout(() => location.reload(), 600); }
+        });
+    }
+
+    function deleteCustomer(uname) {
+      if (!confirm(`Permanently delete customer '${uname}' AND all their servers/files?`)) return;
+      fetch('/admin/users/delete/' + encodeURIComponent(uname), { method: 'POST' })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast(d.message); location.hash = 'users'; setTimeout(() => location.reload(), 600); }
+        });
+    }
+
+    // ---------------- REDEEM CODES ----------------
+    function generateRedeemCodes() {
+      const fd = new FormData();
+      fd.append('code', document.getElementById('rc-code').value.trim());
+      fd.append('plan', document.getElementById('rc-plan-preset').value || 'Pro VPS');
+      fd.append('hours', document.getElementById('rc-hours').value || '720');
+      fd.append('max_servers', document.getElementById('rc-max-servers').value || '5');
+      fd.append('max_uses', document.getElementById('rc-max-uses').value || '1');
+      fd.append('count', document.getElementById('rc-count').value || '1');
+      fetch('/admin/redeem/create', { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') {
+            showToast(d.message);
+            location.hash = 'redeem';
+            setTimeout(() => location.reload(), 600);
+          } else showToast(d.error || 'Error', 'error');
+        });
+    }
+
+    function toggleRedeem(code) {
+      fetch('/admin/redeem/toggle/' + encodeURIComponent(code), { method: 'POST' })
+        .then(() => { location.hash = 'redeem'; location.reload(); });
+    }
+
+    function deleteRedeem(code) {
+      if (!confirm('Delete redeem code ' + code + '?')) return;
+      fetch('/admin/redeem/delete/' + encodeURIComponent(code), { method: 'POST' })
+        .then(() => { location.hash = 'redeem'; location.reload(); });
+    }
+
+    // ---------------- PRICING EDITOR ----------------
+    function renderPlansEditor() {
+      const container = document.getElementById('plans-editor');
+      if (!container) return;
+      container.innerHTML = '';
+      PLANS_DATA.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-4 rounded-xl bg-black/50 border border-white/10 space-y-3';
+        div.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+            <input value="${escapeAttr(p.name)}" onchange="PLANS_DATA[${idx}].name=this.value" placeholder="Plan Name" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <input value="${escapeAttr(p.price)}" onchange="PLANS_DATA[${idx}].price=this.value" placeholder="Price (BDT)" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-neon font-bold outline-none">
+            <input value="${escapeAttr(p.duration)}" onchange="PLANS_DATA[${idx}].duration=this.value" placeholder="Duration (e.g. 30 Days)" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <input type="number" value="${p.hours}" onchange="PLANS_DATA[${idx}].hours=Number(this.value)" placeholder="Hours (0=Life)" title="Hours (0=Lifetime)" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <input type="number" value="${p.max_servers}" onchange="PLANS_DATA[${idx}].max_servers=Number(this.value)" placeholder="Max Servers" title="Max Servers" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <input value="${escapeAttr(p.badge || '')}" onchange="PLANS_DATA[${idx}].badge=this.value" placeholder="Badge (e.g. POPULAR)" class="bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none">
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input value="${escapeAttr(p.features || '')}" onchange="PLANS_DATA[${idx}].features=this.value" placeholder="Features (comma separated)" class="flex-1 min-w-[200px] bg-black/70 border border-white/15 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none">
+            <label class="flex items-center gap-1.5 text-xs text-amber-300 font-semibold cursor-pointer">
+              <input type="checkbox" ${p.popular ? 'checked' : ''} onchange="PLANS_DATA[${idx}].popular=this.checked"> Highlight Popular
+            </label>
+            <button type="button" onclick="removePlanRow(${idx})" class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 text-xs font-bold"><i class="fas fa-trash"></i></button>
+          </div>`;
+        container.appendChild(div);
+      });
+    }
+
+    function escapeAttr(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    }
+
+    function addPlanRow() {
+      PLANS_DATA.push({ id: 'plan_' + Date.now(), name: 'New VPS Plan', duration: '30 Days', hours: 720, price: '299', max_servers: 3, popular: false, badge: 'NEW', features: '3 Servers, Python & Node.js, 24/7 Uptime' });
+      renderPlansEditor();
+    }
+
+    function removePlanRow(idx) {
+      PLANS_DATA.splice(idx, 1);
+      renderPlansEditor();
+    }
+
+    function savePricingAll() {
+      const payload = {
+        currency: document.getElementById('pr-currency').value,
+        currency_code: document.getElementById('pr-currency-code').value,
+        bkash_number: document.getElementById('pr-bkash').value,
+        telegram: document.getElementById('pr-telegram').value,
+        telegram_url: document.getElementById('pr-telegram-url').value,
+        phone: document.getElementById('pr-phone').value,
+        payment_note: document.getElementById('pr-note').value,
+        plans: PLANS_DATA
+      };
+      fetch('/admin/pricing/save', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(r => r.json()).then(d => {
+        if (d.status === 'ok') { showToast(d.message); location.hash = 'pricing'; setTimeout(() => location.reload(), 800); }
+        else showToast(d.error || 'Error saving pricing', 'error');
+      });
+    }
+
+    // ---------------- SERVERS ----------------
+    function filterServers(mode) {
+      document.querySelectorAll('.server-item').forEach(el => {
+        const owner = el.dataset.owner;
+        if (mode === 'all') el.style.display = '';
+        else if (mode === 'admin') el.style.display = owner === 'admin' ? '' : 'none';
+        else el.style.display = owner !== 'admin' ? '' : 'none';
+      });
+    }
+
+    function toggleLog(sid) {
+      const b = document.getElementById('log-box-' + sid);
+      if (!b) return;
+      b.classList.toggle('hidden');
+      if (!b.classList.contains('hidden')) refreshLog(sid);
+    }
+    function refreshLog(sid) {
+      fetch('/admin/get_logs/' + encodeURIComponent(sid)).then(r => r.json()).then(d => {
+        const el = document.getElementById('log-' + sid);
+        if (el) { el.textContent = d.logs || 'No logs yet...'; el.scrollTop = el.scrollHeight; }
+      });
+    }
+
+    function openSettings(sid, name) {
+      currentServer = sid;
+      document.getElementById('manage-title').textContent = name;
+      document.getElementById('manage-id').textContent = 'ID: ' + sid;
+      document.getElementById('manageModal').classList.remove('hidden');
+      switchTab('console');
+    }
+    function closeSettings() {
+      document.getElementById('manageModal').classList.add('hidden');
+      currentServer = null;
+      if (logInterval) clearInterval(logInterval);
+    }
+    function switchTab(tab) {
+      ['console', 'config', 'packages'].forEach(t => {
+        document.getElementById('view-' + t).classList.add('hidden');
+        document.getElementById('tab-' + t).classList.remove('tab-active');
+      });
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.getElementById('tab-' + tab).classList.add('tab-active');
+      if (logInterval) clearInterval(logInterval);
+      if (tab === 'console') {
+        refreshLiveLog();
+        logInterval = setInterval(refreshLiveLog, 1800);
+      } else if (tab === 'config') {
+        fetch('/admin/files/' + encodeURIComponent(currentServer)).then(r => r.json()).then(d => {
+          document.getElementById('config-cmd').value = d.cmd || '';
+          document.getElementById('config-cwd').value = d.cwd || '';
+          document.getElementById('config-auto-restart').checked = !!d.auto_restart;
+          document.getElementById('config-restart-interval').value = d.restart_interval || '1h';
+        });
+      }
+    }
+    function refreshLiveLog() {
+      if (!currentServer) return;
+      fetch('/admin/get_logs/' + encodeURIComponent(currentServer)).then(r => r.json()).then(d => {
+        const el = document.getElementById('live-log');
+        el.textContent = d.logs || 'Waiting...';
+        el.scrollTop = el.scrollHeight;
+      });
+    }
+    function adminServerAction(action) {
+      fetch('/admin/action/' + encodeURIComponent(currentServer) + '/' + action, { method: 'POST' })
+        .then(() => { showToast('Action: ' + action); location.hash = 'servers'; setTimeout(() => location.reload(), 600); });
+    }
+    function adminSendCommand() {
+      const inp = document.getElementById('console-input');
+      if (!inp.value.trim() || !currentServer) return;
+      const fd = new FormData(); fd.append('command', inp.value);
+      fetch('/admin/send_input/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { inp.value = ''; refreshLiveLog(); }
+          else showToast(d.message || 'Failed', 'error');
+        });
+    }
+    document.getElementById('console-input')?.addEventListener('keypress', e => { if (e.key === 'Enter') adminSendCommand(); });
+
+    function adminSaveConfig() {
+      const fd = new FormData();
+      fd.append('cmd', document.getElementById('config-cmd').value);
+      fd.append('cwd', document.getElementById('config-cwd').value);
+      fd.append('auto_restart', String(document.getElementById('config-auto-restart').checked));
+      fd.append('restart_interval', document.getElementById('config-restart-interval').value);
+      fetch('/admin/update_settings/' + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(() => showToast('Server config saved!'));
+    }
+    function adminPackageAction(action) {
+      const name = document.getElementById('pkg-name').value.trim();
+      if (!name) return showToast('Enter package name', 'error');
+      const fd = new FormData();
+      fd.append('type', document.getElementById('pkg-type').value);
+      fd.append('name', name);
+      fetch((action === 'install' ? '/admin/install_pkg/' : '/admin/uninstall_pkg/') + encodeURIComponent(currentServer), { method: 'POST', body: fd })
+        .then(() => { document.getElementById('pkg-name').value = ''; showToast('Package ' + action + ' started!'); switchTab('console'); });
+    }
+
+    // ---------------- FILE MANAGER ----------------
+    function openFileManager(sid, name) {
+      fileServer = sid; filePath = '';
+      document.getElementById('file-title').textContent = 'Files — ' + name;
+      document.getElementById('fileModal').classList.remove('hidden');
+      loadAdminFiles('');
+    }
+    function closeFileManager() { document.getElementById('fileModal').classList.add('hidden'); fileServer = null; }
+    function loadAdminFiles(sub = null) {
+      if (sub !== null) filePath = sub;
+      fetch(`/admin/files/${encodeURIComponent(fileServer)}?path=${encodeURIComponent(filePath)}`).then(r => r.json()).then(d => {
+        document.getElementById('file-path').textContent = '/' + filePath;
+        const list = document.getElementById('file-list');
+        list.innerHTML = '';
+        if (filePath) {
+          const parent = filePath.split('/').slice(0, -1).join('/');
+          const up = document.createElement('div');
+          up.className = 'p-2.5 rounded-xl bg-white/5 hover:bg-white/10 cursor-pointer text-xs mono';
+          up.innerHTML = '<i class="fas fa-level-up-alt text-neon mr-2"></i>..';
+          up.onclick = () => loadAdminFiles(parent);
+          list.appendChild(up);
+        }
+        (d.files || []).forEach(f => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-black/40 border border-white/5 text-xs';
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2.5 min-w-0 flex-1 ' + (f.type === 'dir' ? 'cursor-pointer' : '');
+          left.innerHTML = `<i class="fas ${f.type === 'dir' ? 'fa-folder text-amber-400' : 'fa-file-code text-cyan-400'}"></i><span class="truncate text-white font-semibold"></span><span class="text-[10px] text-slate-500 mono">${f.size}</span>`;
+          left.querySelector('span').textContent = f.name;
+          if (f.type === 'dir') left.onclick = () => loadAdminFiles(filePath ? filePath + '/' + f.name : f.name);
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-1.5';
+          if (f.type === 'file') {
+            const eb = document.createElement('button');
+            eb.className = 'px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white';
+            eb.innerHTML = '<i class="fas fa-edit"></i>';
+            eb.onclick = () => adminEditFile(f.name);
+            const dl = document.createElement('a');
+            dl.href = `/admin/download/${encodeURIComponent(fileServer)}/${encodeURIComponent(f.name)}?path=${encodeURIComponent(filePath)}`;
+            dl.className = 'px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-cyan-300';
+            dl.innerHTML = '<i class="fas fa-download"></i>';
+            right.append(eb, dl);
+          }
+          const del = document.createElement('button');
+          del.className = 'px-2.5 py-1 rounded bg-red-500/20 text-red-300';
+          del.innerHTML = '<i class="fas fa-trash"></i>';
+          del.onclick = () => { if (confirm('Delete ' + f.name + '?')) fetch(`/admin/delete_file/${encodeURIComponent(fileServer)}/${encodeURIComponent(f.name)}?path=${encodeURIComponent(filePath)}`, { method: 'POST' }).then(() => loadAdminFiles()); };
+          right.append(del);
+          row.append(left, right);
+          list.appendChild(row);
+        });
+      });
+    }
+    function adminUploadFiles() {
+      const inp = document.getElementById('admin-upload-input');
+      if (!inp.files.length || !fileServer) return;
+      const fd = new FormData();
+      for (const f of inp.files) fd.append('file', f);
+      fd.append('path', filePath);
+      fetch('/admin/upload/' + encodeURIComponent(fileServer), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => { inp.value = ''; showToast(d.message || 'Uploaded!'); loadAdminFiles(); });
+    }
+    function adminEditFile(name) {
+      currentEditFile = { name, path: filePath, server: fileServer };
+      fetch(`/admin/file_content/${encodeURIComponent(fileServer)}?filename=${encodeURIComponent(name)}&path=${encodeURIComponent(filePath)}`)
+        .then(r => r.json()).then(d => {
+          document.getElementById('edit-title').textContent = 'Editing: ' + name;
+          document.getElementById('edit-content').value = d.content || '';
+          document.getElementById('editModal').classList.remove('hidden');
+        });
+    }
+    function saveEditedFile() {
+      const fd = new FormData();
+      fd.append('filename', currentEditFile.name);
+      fd.append('path', currentEditFile.path);
+      fd.append('content', document.getElementById('edit-content').value);
+      fetch('/admin/save_file/' + encodeURIComponent(currentEditFile.server), { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { document.getElementById('editModal').classList.add('hidden'); showToast('File saved!'); loadAdminFiles(); }
+        });
+    }
+
+    // ---------------- THEME & SITE SETTINGS ----------------
+    function previewTheme(theme) {
+      document.getElementById('theme-mode').value = theme;
+      const c = ALL_THEMES[theme];
+      if (c) {
+        document.documentElement.style.setProperty('--primary', c.primary);
+        document.documentElement.style.setProperty('--secondary', c.secondary);
+        document.documentElement.style.setProperty('--accent', c.accent);
+        document.documentElement.style.setProperty('--danger', c.danger);
+      }
+    }
+    function saveSiteSettings() {
+      const fd = new FormData();
+      fd.append('site_title', document.getElementById('site-title').value);
+      fd.append('site_header', document.getElementById('site-header').value);
+      fd.append('icon_url', document.getElementById('icon-url').value);
+      fd.append('theme', document.getElementById('theme-mode').value);
+      fd.append('font_family', document.getElementById('font-family').value);
+      const npw = document.getElementById('new-admin-password').value.trim();
+      if (npw) fd.append('new_admin_password', npw);
+      fetch('/admin/update_config', { method: 'POST', body: fd })
+        .then(r => r.json()).then(d => {
+          if (d.status === 'ok') { showToast('Settings saved!'); location.hash = 'settings'; setTimeout(() => location.reload(), 800); }
+          else showToast(d.error || 'Error', 'error');
+        });
+    }
+
+    // ---------------- LIVE STATS & UPTIME ----------------
+    setInterval(() => {
+      fetch('/system_stats').then(r => r.json()).then(d => {
+        if (d.cpu !== undefined) {
+          document.getElementById('cpu-usage').textContent = d.cpu + '%';
+          document.getElementById('ram-usage').textContent = d.ram + '%';
+        }
+      }).catch(() => {});
+    }, 5000);
+    function updateUptime() {
+      fetch('/health').then(r => r.json()).then(d => {
+        const up = d.uptime || 0;
+        document.getElementById('uptime-display').textContent = Math.floor(up / 3600) + 'h ' + Math.floor((up % 3600) / 60) + 'm';
+      }).catch(() => {});
+    }
+    updateUptime();
+    setInterval(updateUptime, 15000);
+  </script>
+</body>
+</html>

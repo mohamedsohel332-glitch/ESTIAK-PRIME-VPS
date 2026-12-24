@@ -1,0 +1,48 @@
+{% extends "base_public.html" %}
+{% block title %}Redeem VPS Code — {{ config.site_title }}{% endblock %}
+{% block body %}
+<section class="min-h-[75vh] flex items-center justify-center px-4 py-12">
+  <div class="glass rounded-3xl p-8 max-w-md w-full border-neon shadow-2xl">
+    <div class="text-center mb-6">
+      <div class="w-16 h-16 rounded-2xl btn-neon mx-auto flex items-center justify-center text-2xl mb-4">
+        <i class="fas fa-ticket-alt"></i>
+      </div>
+      <h1 class="text-2xl font-black text-white">Redeem VPS Code</h1>
+      <p class="text-xs text-slate-400 mt-1">Create your private VPS account instantly with a valid redeem code.</p>
+    </div>
+
+    {% if error %}
+    <div class="bg-red-500/15 border border-red-500/40 text-red-300 text-xs p-3.5 rounded-xl mb-5 flex items-center gap-2">
+      <i class="fas fa-exclamation-triangle shrink-0"></i>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/redeem" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Redeem Code</label>
+        <input type="text" name="code" value="{{ prefill_code }}" required placeholder="e.g. ESTIAK-A1B2-C3D4"
+               class="w-full bg-black/60 border border-white/15 focus:border-neon rounded-xl px-4 py-3 text-sm text-white mono uppercase tracking-wider outline-none">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Choose Your Username</label>
+        <input type="text" name="username" required minlength="3" maxlength="32" placeholder="e.g. anis_pro"
+               class="w-full bg-black/60 border border-white/15 focus:border-neon rounded-xl px-4 py-3 text-sm text-white outline-none">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Choose Your Password</label>
+        <input type="password" name="password" required minlength="4" placeholder="Min 4 characters"
+               class="w-full bg-black/60 border border-white/15 focus:border-neon rounded-xl px-4 py-3 text-sm text-white outline-none">
+      </div>
+      <button type="submit" class="w-full btn-neon py-3.5 rounded-xl text-sm font-black uppercase tracking-wider">
+        <i class="fas fa-rocket mr-1.5"></i> Activate &amp; Enter Dashboard
+      </button>
+    </form>
+
+    <div class="mt-6 pt-5 border-t border-white/10 text-center space-y-2 text-xs text-slate-400">
+      <p>Already have an account? <a href="/login" class="text-neon font-semibold hover:underline">Login to extend inside Dashboard</a></p>
+      <p>Need a code? <a href="/pricing" class="text-white font-semibold hover:underline">View BDT Pricing Plans</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ config.site_title }} — Premium Cloud VPS Hosting{% endblock %}</title>
+  <link rel="icon" href="{{ config.icon_url }}">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: {{ colors.primary }};
+      --secondary: {{ colors.secondary }};
+      --accent: {{ colors.accent }};
+      --bg: #050814;
+      --surface: rgba(15, 21, 42, 0.72);
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg);
+      color: #eef2ff;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(900px 550px at 10% -10%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 65%),
+        radial-gradient(850px 500px at 95% 5%, rgba(99, 102, 241, 0.18), transparent 60%),
+        radial-gradient(700px 500px at 50% 105%, rgba(6, 182, 212, 0.12), transparent 60%);
+      background-attachment: fixed;
+    }
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+    }
+    .btn-neon {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #030712;
+      font-weight: 800;
+      transition: all 0.2s ease;
+      box-shadow: 0 8px 25px color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .btn-neon:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    .text-neon { color: var(--primary); }
+    .border-neon { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+    .grad-text {
+      background: linear-gradient(135deg, #ffffff 10%, var(--primary) 65%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .card-hover { transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Sticky Navigation -->
+  <nav class="sticky top-0 z-50 glass border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <a href="/" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-black/60 border border-neon flex items-center justify-center shadow-lg">
+            <img src="{{ config.icon_url }}" alt="Logo" class="w-6 h-6" style="filter: drop-shadow(0 0 6px var(--primary));">
+          </div>
+          <div>
+            <span class="font-black text-base sm:text-lg tracking-wide text-white block leading-tight">{{ config.site_header }}</span>
+            <span class="text-[10px] tracking-widest uppercase text-neon font-semibold block">CLOUD VPS PLATFORM</span>
+          </div>
+        </a>
+
+        <div class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <a href="/" class="hover:text-white transition">Home</a>
+          <a href="/pricing" class="hover:text-white transition">Pricing ({{ pricing.currency_code }})</a>
+          <a href="/redeem" class="hover:text-white transition flex items-center gap-1.5">
+            <i class="fas fa-ticket-alt text-neon text-xs"></i> Redeem Code
+          </a>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          {% if session.get('logged_in') and session.get('role') == 'user' %}
+            <a href="/dashboard" class="btn-neon px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+              <i class="fas fa-server"></i> Dashboard
+            </a>
+          {% elif session.get('logged_in') and session.get('role') == 'admin' %}
+            <a href="/admin" class="btn-neon px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+              <i class="fas fa-crown"></i> Admin Panel
+            </a>
+          {% else %}
+            <a href="/redeem" class="md:hidden px-3 py-2 rounded-xl text-xs font-semibold glass text-slate-200 hover:text-white">
+              <i class="fas fa-ticket-alt text-neon"></i>
+            </a>
+            <a href="/login" class="btn-neon px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+              <i class="fas fa-sign-in-alt"></i> Customer Login
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1">
+    {% block body %}{% endblock %}
+  </main>
+
+  <!-- Buy Plan Modal (bKash + Telegram) -->
+  <div id="buyModal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 border-neon shadow-2xl relative">
+      <button onclick="closeBuyModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+        <i class="fas fa-times text-lg"></i>
+      </button>
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl btn-neon flex items-center justify-center text-lg">
+          <i class="fas fa-shopping-cart"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-extrabold text-white" id="buyPlanTitle">Order VPS Plan</h3>
+          <p class="text-xs text-slate-400" id="buyPlanSub">Instant Activation via bKash / Telegram</p>
+        </div>
+      </div>
+
+      <div class="bg-black/50 border border-white/10 rounded-xl p-4 mb-4 space-y-3">
+        <div class="flex justify-between items-center text-sm">
+          <span class="text-slate-400">Selected Plan:</span>
+          <span class="font-bold text-white" id="buyPlanName">—</span>
+        </div>
+        <div class="flex justify-between items-center text-sm">
+          <span class="text-slate-400">Amount Payable:</span>
+          <span class="font-black text-xl text-neon" id="buyPlanPrice">—</span>
+        </div>
+        <div class="pt-2 border-t border-white/10">
+          <div class="text-xs text-slate-400 mb-1">bKash Personal (Send Money):</div>
+          <div class="flex items-center justify-between bg-pink-500/10 border border-pink-500/30 rounded-lg px-3 py-2">
+            <span class="mono font-bold text-pink-300 text-sm" id="bkashNum">{{ pricing.bkash_number }}</span>
+            <button onclick="copyText('{{ pricing.bkash_number }}', 'bKash number copied!')" class="text-xs bg-pink-500/20 hover:bg-pink-500/40 text-pink-200 px-2.5 py-1 rounded-md font-semibold">
+              <i class="fas fa-copy mr-1"></i>Copy
+            </button>
+          </div>
+        </div>
+        {% if pricing.payment_note %}
+        <p class="text-xs text-slate-300 leading-relaxed bg-white/5 p-3 rounded-lg">
+          <i class="fas fa-info-circle text-neon mr-1"></i> {{ pricing.payment_note }}
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5">
+        <a id="buyTelegramLink" href="{{ pricing.telegram_url }}" target="_blank" rel="noopener"
+           class="btn-neon py-3 rounded-xl text-center text-sm flex items-center justify-center gap-2">
+          <i class="fab fa-telegram-plane text-base"></i> Confirm Order on Telegram ({{ pricing.telegram }})
+        </a>
+        <a href="/redeem" class="glass hover:bg-white/10 py-2.5 rounded-xl text-center text-xs font-semibold text-slate-200 flex items-center justify-center gap-2">
+          <i class="fas fa-ticket-alt text-neon"></i> Already Have a Redeem Code? Activate Now
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="pubToast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] glass border-neon px-5 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl"></div>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/10 mt-16 bg-black/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+        <div>
+          <div class="flex items-center gap-2.5 mb-2">
+            <img src="{{ config.icon_url }}" alt="Logo" class="w-6 h-6">
+            <span class="font-extrabold text-white tracking-wide">{{ config.site_header }}</span>
+          </div>
+          <p class="text-xs text-slate-400">High-uptime Python, Node.js, Shell &amp; Telegram Bot Cloud VPS Hosting Platform.</p>
+        </div>
+        <div class="flex flex-wrap gap-5 md:justify-center text-xs font-medium text-slate-400">
+          <a href="/" class="hover:text-white">Home</a>
+          <a href="/pricing" class="hover:text-white">Pricing</a>
+          <a href="/redeem" class="hover:text-white">Redeem Code</a>
+          <a href="/login" class="hover:text-white">Customer Login</a>
+          <a href="/admin_login" class="hover:text-neon">Admin Portal</a>
+        </div>
+        <div class="md:text-right text-xs text-slate-400 space-y-1">
+          <div><i class="fab fa-telegram text-neon mr-1"></i> {{ pricing.telegram }}</div>
+          <div><i class="fas fa-phone-alt text-neon mr-1"></i> {{ pricing.phone }}</div>
+          <div class="text-[11px] text-slate-500 pt-1">© PRIME ESTIAK SECURE SYSTEMS</div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function showPubToast(msg) {
+      const t = document.getElementById('pubToast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._pt);
+      window._pt = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+    function copyText(text, msg) {
+      navigator.clipboard.writeText(text).then(() => showPubToast(msg || 'Copied!')).catch(() => {});
+    }
+    function openBuyModal(planName, price, duration) {
+      document.getElementById('buyPlanName').textContent = planName + ' (' + duration + ')';
+      document.getElementById('buyPlanPrice').textContent = '{{ pricing.currency }}' + price + ' {{ pricing.currency_code }}';
+      document.getElementById('buyModal').classList.remove('hidden');
+    }
+    function closeBuyModal() {
+      document.getElementById('buyModal').classList.add('hidden');
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
