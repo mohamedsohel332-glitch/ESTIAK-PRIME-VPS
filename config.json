@@ -1,6 +1,6 @@
 {
-  "site_title": "PRIME ESTIAK VPS",
-  "site_header": "PRIME ESTIAK VPS",
+  "site_title": "PRIME ESTIAK VPS MAX",
+  "site_header": "PRIME ESTIAK VPS MAX",
   "icon_url": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='%2300ff00'%3E%3Cpath d='M20 9V7c0-1.1-.9-2-2-2h-4c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-2h-2v2H6V5h4v2h8v2h2z'/%3E%3C/svg%3E",
   "theme": "matrix",
   "font_family": "default",
@@ -259,5 +259,7 @@
   },
   "profile_image": "/static/profile.jpg",
   "owner_telegram": "@primeestiak71",
-  "owner_phone": "01887239190"
+  "owner_phone": "01887239190",
+  "music_enabled": true,
+  "music_url": "/static/bg.mp3"
 }

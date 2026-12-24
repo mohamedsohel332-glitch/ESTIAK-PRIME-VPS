@@ -1,5 +1,5 @@
 """
-PRIME ESTIAK VPS — Premium Multi-User Commercial VPS Hosting Panel
+PRIME ESTIAK VPS MAX — Premium Multi-User Commercial VPS Hosting Panel
 Owner: PRIME ESTIAK | Telegram: @primeestiak71 | Contact: 01748366035
 """
 import os
@@ -88,8 +88,8 @@ DEFAULT_ICON = (
 PROFILE_IMAGE = "/static/profile.jpg"
 
 DEFAULT_CONFIG = {
-    "site_title": "PRIME ESTIAK VPS",
-    "site_header": "PRIME ESTIAK VPS",
+    "site_title": "PRIME ESTIAK VPS MAX",
+    "site_header": "PRIME ESTIAK VPS MAX",
     "icon_url": DEFAULT_ICON,
     "profile_image": PROFILE_IMAGE,
     "owner_telegram": "@primeestiak71",
@@ -701,6 +701,52 @@ def safe_extract_zip(zip_path, dest_dir):
             zf.extract(member, dest_dir)
 
 
+
+def auto_detect_entry_command(project_dir):
+    """Auto-detect main.py, bot.py, app.py, index.js, etc. after ZIP extraction."""
+    priority_py = ['main.py', 'bot.py', 'app.py', 'run.py', 'start.py', 'server.py', 'index.py']
+    priority_js = ['index.js', 'bot.js', 'app.js', 'main.js', 'server.js']
+    priority_sh = ['start.sh', 'run.sh', 'main.sh']
+
+    found_files = []
+    for root, dirs, files in os.walk(project_dir):
+        dirs[:] = [d for d in dirs if d not in ('__pycache__', 'node_modules', '.git')]
+        rel_root = os.path.relpath(root, project_dir)
+        depth = 0 if rel_root == '.' else len(rel_root.split(os.sep))
+        if depth > 2:
+            continue
+        for fn in files:
+            rel_path = fn if rel_root == '.' else os.path.join(rel_root, fn).replace('\\', '/')
+            found_files.append((depth, fn.lower(), fn, rel_path))
+
+    found_files.sort(key=lambda x: (x[0], x[1]))
+
+    # Exact priority match for Python
+    for target in priority_py:
+        for depth, fn_low, fn, rel_path in found_files:
+            if fn_low == target:
+                return f"python3 -u {rel_path}", rel_path
+    # Exact priority match for JS
+    for target in priority_js:
+        for depth, fn_low, fn, rel_path in found_files:
+            if fn_low == target:
+                return f"node {rel_path}", rel_path
+    # Exact priority match for Shell
+    for target in priority_sh:
+        for depth, fn_low, fn, rel_path in found_files:
+            if fn_low == target:
+                return f"bash {rel_path}", rel_path
+    # Fallback: first .py / .js / .sh file
+    for depth, fn_low, fn, rel_path in found_files:
+        if fn_low.endswith('.py'):
+            return f"python3 -u {rel_path}", rel_path
+        if fn_low.endswith(('.js', '.mjs', '.cjs')):
+            return f"node {rel_path}", rel_path
+        if fn_low.endswith('.sh'):
+            return f"bash {rel_path}", rel_path
+    return "", ""
+
+
 def run_install_command(server_id, command):
     if server_id in SERVERS:
         append_log(server_id, f"📦 $ {command}")
@@ -1086,10 +1132,14 @@ def create_server():
             elif not first_runnable and infer_start_command(safe_name):
                 first_runnable = safe_name
 
-    if not start_command and first_runnable:
-        start_command = infer_start_command(first_runnable)
     if not start_command:
-        start_command = "python3 main.py"
+        detected_cmd, detected_file = auto_detect_entry_command(server_path)
+        if detected_cmd:
+            start_command = detected_cmd
+        elif first_runnable:
+            start_command = infer_start_command(first_runnable)
+        else:
+            start_command = "python3 -u main.py"
 
     with SERVER_LOCK:
         SERVERS[server_id] = {
@@ -1452,11 +1502,11 @@ def user_telegram_bot():
         "",
         "@bot.message_handler(commands=['start', 'help'])",
         "def send_welcome(message):",
-        "    bot.reply_to(message, '🤖 *PRIME ESTIAK VPS Telegram Bot*\\n\\nCommands:\\n🔹 `/ping` - Check status\\n🔹 `/uptime` - Show uptime\\n🔹 `/info` - System info\\n🔹 `/api <url>` - Fetch JSON API', parse_mode='Markdown')",
+        "    bot.reply_to(message, '🤖 *PRIME ESTIAK VPS MAX Telegram Bot*\\n\\nCommands:\\n🔹 `/ping` - Check status\\n🔹 `/uptime` - Show uptime\\n🔹 `/info` - System info\\n🔹 `/api <url>` - Fetch JSON API', parse_mode='Markdown')",
         "",
         "@bot.message_handler(commands=['ping'])",
         "def send_ping(message):",
-        "    bot.reply_to(message, '🏓 Pong! Hosted 24/7 on PRIME ESTIAK VPS!')",
+        "    bot.reply_to(message, '🏓 Pong! Hosted 24/7 on PRIME ESTIAK VPS MAX!')",
         "",
         "@bot.message_handler(commands=['uptime'])",
         "def send_uptime(message):",
@@ -1466,7 +1516,7 @@ def user_telegram_bot():
         "",
         "@bot.message_handler(commands=['info'])",
         "def send_info(message):",
-        "    bot.reply_to(message, f'📊 *System Info*\\n• OS: {platform.system()}\\n• Python: {platform.python_version()}\\n• Host: PRIME ESTIAK VPS (@primeestiak71)', parse_mode='Markdown')",
+        "    bot.reply_to(message, f'📊 *System Info*\\n• OS: {platform.system()}\\n• Python: {platform.python_version()}\\n• Host: PRIME ESTIAK VPS MAX (@primeestiak71)', parse_mode='Markdown')",
         "",
         "@bot.message_handler(commands=['api'])",
         "def send_api(message):",
@@ -1857,10 +1907,14 @@ def admin_create_server():
             elif not first_runnable and infer_start_command(safe_name):
                 first_runnable = safe_name
 
-    if not start_command and first_runnable:
-        start_command = infer_start_command(first_runnable)
     if not start_command:
-        start_command = "python3 main.py"
+        detected_cmd, detected_file = auto_detect_entry_command(server_path)
+        if detected_cmd:
+            start_command = detected_cmd
+        elif first_runnable:
+            start_command = infer_start_command(first_runnable)
+        else:
+            start_command = "python3 -u main.py"
 
     with SERVER_LOCK:
         SERVERS[server_id] = {
@@ -2132,7 +2186,7 @@ if __name__ == '__main__':
     port = int(os.environ.get('PORT', 8080))
     debug = os.environ.get('DEBUG', 'False').lower() == 'true'
     print("=" * 55)
-    print("⚡ PRIME ESTIAK VPS PREMIUM — Starting...")
+    print("⚡ PRIME ESTIAK VPS MAX PREMIUM — Starting...")
     print("=" * 55)
     print(f"Port           : {port}")
     print(f"Storefront     : http://localhost:{port}/")

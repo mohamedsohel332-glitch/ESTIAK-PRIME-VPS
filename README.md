@@ -1,4 +1,4 @@
-# PRIME ESTIAK VPS — Premium Commercial Edition
+# PRIME ESTIAK VPS MAX — Premium Commercial Edition
 
 Full-featured multi-user VPS hosting & selling platform with isolated customer dashboards, dynamic BDT (`৳`) pricing, redeem code system, separate Admin & Customer logins, 20 themes, and Render/Railway 24/7 Keep-Alive.
 
@@ -19,3 +19,6 @@ Full-featured multi-user VPS hosting & selling platform with isolated customer d
 
 ## Deploy on Railway
 - Ready out-of-the-box with `Procfile`, `nixpacks.toml` (Python 3.11 + Node.js 20), and `railway.json`.
+
+## Background Music
+- Place your preferred MP3 audio file at `static/bg.mp3` — the floating Music ON/OFF toggle button is built into every page.
