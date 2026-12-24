@@ -1,0 +1,55 @@
+{
+  "currency": "৳",
+  "currency_code": "BDT",
+  "telegram": "@primeestiak71",
+  "telegram_url": "https://t.me/primeestiak71",
+  "phone": "01887239190",
+  "bkash_number": "01887239190",
+  "payment_note": "bKash Send Money করে ট্রানজেকশন আইডি সহ Telegram-এ মেসেজ দিন — সাথে সাথেই আপনার VPS অ্যাকাউন্ট বা রিডিম কোড পেয়ে যাবেন!",
+  "plans": [
+    {
+      "id": "starter",
+      "name": "Starter VPS",
+      "duration": "24 Hours",
+      "hours": 24,
+      "price": "49",
+      "max_servers": 1,
+      "popular": false,
+      "badge": "TRIAL",
+      "features": "1 Active Server, Python / Node / Shell, 512MB RAM, Live Console Logs, Auto-Restart"
+    },
+    {
+      "id": "basic",
+      "name": "Basic VPS",
+      "duration": "7 Days",
+      "hours": 168,
+      "price": "199",
+      "max_servers": 3,
+      "popular": false,
+      "badge": "WEEKLY",
+      "features": "3 Active Servers, Multi-File & ZIP Upload, pip & npm Installer, Telegram Bot 1-Click, 24/7 Keep-Alive"
+    },
+    {
+      "id": "pro",
+      "name": "Pro VPS",
+      "duration": "30 Days",
+      "hours": 720,
+      "price": "499",
+      "max_servers": 5,
+      "popular": true,
+      "badge": "MOST POPULAR",
+      "features": "5 Active Servers, Full Code Editor & File Manager, Unlimited Modules, Auto-Restart Protection, Priority Support"
+    },
+    {
+      "id": "ultra",
+      "name": "Ultra Lifetime",
+      "duration": "Lifetime",
+      "hours": 0,
+      "price": "1999",
+      "max_servers": 15,
+      "popular": false,
+      "badge": "VIP LIFETIME",
+      "features": "15 Active Servers, Lifetime Validity, Full VIP Controls, Dedicated Telegram Support, All Future Updates"
+    }
+  ]
+}
